@@ -1,38 +1,12 @@
-{{-- Dashboard Statistik Cards --}}
-<div class="grid grid-cols-2 md:grid-cols-6 gap-3 mb-6">
-    <div class="bg-white border rounded-xl p-4 shadow-sm">
-        <div class="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Total Izin</div>
-        <div class="text-2xl font-extrabold text-gray-800 mt-1" data-count-up>{{ $stats['total'] }}</div>
-        <div class="text-[11px] text-gray-500">Semua Permohonan</div>
-    </div>
-    <div class="bg-white border border-amber-200 rounded-xl p-4 shadow-sm">
-        <div class="text-[11px] font-bold text-amber-600 uppercase tracking-wider">Pending</div>
-        <div class="text-2xl font-extrabold text-amber-700 mt-1" data-count-up>{{ $stats['pending'] }}</div>
-        <div class="text-[11px] text-amber-500">Menunggu Atasan</div>
-    </div>
-    <div class="bg-white border border-emerald-200 rounded-xl p-4 shadow-sm">
-        <div class="text-[11px] font-bold text-emerald-600 uppercase tracking-wider">Disetujui</div>
-        <div class="text-2xl font-extrabold text-emerald-700 mt-1" data-count-up>{{ $stats['approved'] }}</div>
-        <div class="text-[11px] text-emerald-500">Izin Diterima</div>
-    </div>
-    <div class="bg-white border border-rose-200 rounded-xl p-4 shadow-sm">
-        <div class="text-[11px] font-bold text-rose-600 uppercase tracking-wider">Ditolak</div>
-        <div class="text-2xl font-extrabold text-rose-700 mt-1" data-count-up>{{ $stats['rejected'] }}</div>
-        <div class="text-[11px] text-rose-500">Tidak Diizinkan</div>
-    </div>
-    <div class="bg-white border border-purple-200 rounded-xl p-4 shadow-sm">
-        <div class="text-[11px] font-bold text-purple-600 uppercase tracking-wider">Izin Sakit</div>
-        <div class="text-2xl font-extrabold text-purple-700 mt-1" data-count-up>{{ $stats['sakit'] }}</div>
-        <div class="text-[11px] text-purple-500">Surat Dokter</div>
-    </div>
-    <div class="bg-white border border-blue-200 rounded-xl p-4 shadow-sm">
-        <div class="text-[11px] font-bold text-blue-600 uppercase tracking-wider">Cuti Tahunan</div>
-        <div class="text-2xl font-extrabold text-blue-700 mt-1" data-count-up>{{ $stats['cuti'] }}</div>
-        <div class="text-[11px] text-blue-500">Hak Cuti Non-ASN</div>
-    </div>
-</div>
+<x-layouts.metrics :values="[
+    'Total pengajuan' => $stats['total'],
+    'Menunggu' => $stats['pending'],
+    'Disetujui' => $stats['approved'],
+    'Ditolak' => $stats['rejected'],
+    'Izin sakit' => $stats['sakit'],
+    'Cuti tahunan' => $stats['cuti'],
+]" />
 
-{{-- Banner: Pegawai Sedang Izin/Sakit Hari Ini --}}
 @if($activeLeavesToday->isNotEmpty())
     <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6 shadow-sm">
         <div class="flex items-center gap-2 mb-2">

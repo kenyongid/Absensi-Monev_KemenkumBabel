@@ -7,7 +7,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
                 </svg>
             </span>
-            <h3 class="font-bold text-gray-800">1. Absen Masuk (Datang)</h3>
+            <h3 class="font-bold text-gray-800">Absen masuk</h3>
         </div>
         @if($attendance && $attendance->check_in_time)
             <span class="px-2.5 py-1 rounded-full text-xs font-semibold {{ $attendance->check_in_status === 'tepat_waktu' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800' }}">
@@ -43,7 +43,7 @@
     @else
         {{-- Form Absen Masuk Kamera --}}
         <div class="space-y-4">
-            <p class="text-xs text-gray-600">Posisikan wajah Anda tegak di depan kamera. Ambil foto menggunakan kamera langsung atau Aktifkan Kameraing.</p>
+            <p class="text-xs text-gray-600">Aktifkan kamera, posisikan wajah di tengah, lalu ambil foto.</p>
 
             {{-- Camera Area --}}
             <div class="relative bg-gray-900 rounded-xl overflow-hidden aspect-video flex items-center justify-center border-2 border-gray-300">

@@ -1,5 +1,5 @@
 <x-layouts.layout :title="$title" :active="$active">
-    <div class="max-w-7xl mx-auto py-6 px-4">
+    <div class="max-w-7xl mx-auto">
         @include('administration.partials.header')
 
         @include('administration.partials.summary')

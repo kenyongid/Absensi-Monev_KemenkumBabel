@@ -1,17 +1,18 @@
 {
   "resources/css/app.css": {
-    "file": "assets/app-DPM4rYVk.css",
+    "file": "assets/app-U9VLy8gN.css",
     "src": "resources/css/app.css",
-    "isEntry": true
+    "isEntry": true,
+    "name": "app",
+    "names": [
+      "app.css"
+    ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-DhCIfRRI.js",
+    "file": "assets/app-BNyBxPVH.js",
     "name": "app",
     "src": "resources/js/app.js",
-    "isEntry": true,
-    "css": [
-      "assets/app-DPM4rYVk.css"
-    ]
+    "isEntry": true
   },
   "resources/js/chart.js": {
     "file": "assets/chart-C3qsO4QG.js",
@@ -20,7 +21,7 @@
     "isEntry": true
   },
   "resources/js/task.js": {
-    "file": "assets/task-D_L18mun.js",
+    "file": "assets/task-B7U5aZv3.js",
     "name": "task",
     "src": "resources/js/task.js",
     "isEntry": true

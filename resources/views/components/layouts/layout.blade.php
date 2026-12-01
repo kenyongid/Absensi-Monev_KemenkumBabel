@@ -1,12 +1,13 @@
 <x-layout-app :title="$title">
 
-    <div class="flex flex-col min-h-screen">
+    <a href="#main-content" class="skip-link">Lewati ke konten utama</a>
+    <div class="app-layout">
         <x-layouts.navbar />
 
-        <div class="app-shell flex flex-1">
+        <div class="app-shell">
             <x-layouts.sidebar :active="$active ?? ''" />
 
-            <main class="app-content relative flex-1 px-6 py-4">
+            <main id="main-content" class="app-content" tabindex="-1">
                 {{ $slot }}
             </main>
         </div>

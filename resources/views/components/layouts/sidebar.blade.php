@@ -1,23 +1,24 @@
-<div class="app-sidebar" id="app-sidebar">
-    <nav aria-label="Navigasi utama" class="pt-8 items-center bg-white flex flex-col space-y-7 h-full relative border-r relative z-50">
-        @if(auth()->user()->role === 'admin')
-            {{-- Admin Menu: Presensi, Monev, Izin/Cuti, & Manajemen Non-ASN --}}
-            <x-sidebar.dashboard :active="$active" />
-            <x-sidebar.attendance :active="$active" />
-            <x-sidebar.recap :active="$active" />
-            <x-sidebar.administration :active="$active" />
-            <x-sidebar.admin :active="$active" />
-        @elseif(auth()->user()->role === 'supervisor')
-            {{-- Koordinator / Supervisor / Kabag Menu: Akses Dashboard, Presensi/Absen Harian, Rekapan Absensi, & Izin/Cuti --}}
-            <x-sidebar.dashboard :active="$active" />
-            <x-sidebar.attendance :active="$active" />
-            <x-sidebar.recap :active="$active" />
-            <x-sidebar.administration :active="$active" />
-        @else
-            {{-- Pegawai Non-ASN Menu: Absensi, Cek Kehadiran, & Pengajuan Izin/Cuti --}}
-            <x-sidebar.attendance :active="$active" />
-            <x-sidebar.recap :active="$active" />
-            <x-sidebar.administration :active="$active" />
-        @endif
+@props(['active' => ''])
+
+@php
+    $role = auth()->user()->role;
+    $links = [
+        ['dashboard', 'Ringkasan', 'fa-chart-column', ['dashboard'], in_array($role, ['admin', 'supervisor'], true)],
+        ['attendance.index', 'Absensi', 'fa-calendar-check', ['attendance', 'attendance_settings'], true],
+        ['attendance.recap', 'Rekap', 'fa-file-lines', ['attendance_recap'], true],
+        ['administration.index', 'Izin dan cuti', 'fa-clipboard-list', ['administration'], true],
+        ['admin.index', 'Pegawai', 'fa-users', ['admin'], $role === 'admin'],
+    ];
+@endphp
+
+<aside class="app-sidebar" id="app-sidebar">
+    <nav class="app-navigation" aria-label="Navigasi utama">
+        @foreach($links as [$route, $label, $icon, $pages, $visible])
+            @continue(!$visible)
+            <a class="app-nav-link" href="{{ route($route) }}" @if(in_array($active, $pages, true)) aria-current="page" @endif>
+                <i class="fa-solid {{ $icon }}" aria-hidden="true"></i>
+                <span>{{ $label }}</span>
+            </a>
+        @endforeach
     </nav>
-</div>
+</aside>

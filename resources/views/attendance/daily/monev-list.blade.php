@@ -7,7 +7,7 @@
         @if(auth()->user()->role === 'admin')
             Aktivitas & Kegiatan Seluruh Pegawai yang Masuk Hari Ini:
         @else
-            Aktivitas & Kegiatan yang Telah Anda Laporkan Hari Ini:
+            Aktivitas & Kegiatan yang Telah Anda Laporkan:
         @endif
     </h3>
 
@@ -20,14 +20,14 @@
                 @if(auth()->user()->role === 'admin')
                     Belum ada pegawai yang mencatat kegiatan pekerjaan hari ini.
                 @else
-                    Belum ada kegiatan pekerjaan yang dicatat hari ini.
+                    Belum ada kegiatan pekerjaan yang dicatat.
                 @endif
             </p>
             <p class="text-[11px] text-gray-400 mt-0.5">
                 @if(auth()->user()->role === 'admin')
                     Aktivitas dari Satpam, Driver, dan Petugas Kebersihan akan langsung terpantau di sini.
                 @elseif($isBeforeClosingTime)
-                    Silakan gunakan form di atas untuk mencatat kegiatan harian Anda hingga pukul {{ $monevClosingTime }} WIB.
+                    Silakan gunakan form di atas untuk mencatat kegiatan Anda.
                 @else
                     Batas waktu pengisian pukul {{ $monevClosingTime }} WIB telah berakhir.
                 @endif

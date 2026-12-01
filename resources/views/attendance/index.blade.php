@@ -3,10 +3,12 @@
 @endpush
 
 <x-layouts.layout :title="$title" :active="$active">
-    <div class="attendance-page max-w-6xl mx-auto py-6 px-4">
+    <div class="attendance-page max-w-7xl mx-auto">
         @include('attendance.daily.header')
 
-        @include('attendance.daily.calendar')
+        @include('attendance.daily.holiday-announcements')
+
+        @include('attendance.daily.leave-status')
 
         @unless($attendanceClosed)
             @include('attendance.daily.office')
@@ -28,6 +30,8 @@
                 </div>
             @endif
         </div>
+
+        @include('attendance.daily.calendar')
 
         <div id="monev-section" class="bg-white border rounded-2xl p-6 shadow-md mb-8">
             @include('attendance.daily.monev-header')

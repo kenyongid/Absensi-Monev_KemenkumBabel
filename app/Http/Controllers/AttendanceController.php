@@ -22,6 +22,7 @@ class AttendanceController extends Controller
 {
     private const CHECK_OUT_START_TIME = '16:00';
     private const MONEV_CLOSING_TIME = '15:30';
+    private const MIN_CHECKOUT_ACTIVITIES = 5;
 
     public function __construct()
     {
@@ -50,9 +51,10 @@ class AttendanceController extends Controller
             ->whereDate('date', $today)
             ->first();
         $isSecurity = $this->isSecurity($user);
-        $hasCheckedIn = (bool) $attendance?->check_in_time;
         $checkoutAttendance = $this->attendanceForCheckout($user, $now, $attendance, $isSecurity);
-        if (!$hasCheckedIn && $now->format('H:i') < SecurityShift::SCHEDULE['malam']['end']) {
+        $monevDate = $checkoutAttendance?->date->toDateString() ?? $today;
+        $hasCheckedIn = (bool) $checkoutAttendance?->check_in_time;
+        if (!$attendance?->check_in_time && $now->format('H:i') < SecurityShift::SCHEDULE['malam']['end']) {
             $attendance = $checkoutAttendance;
         }
         $checkoutOpensAt = $this->checkoutOpensAt($checkoutAttendance, $now, $office);
@@ -65,13 +67,14 @@ class AttendanceController extends Controller
                 ->get();
         } else {
             $todayActivities = MonevActivity::where('user_id', $user->id)
-                ->whereDate('date', $today)
+                ->whereDate('date', $monevDate)
                 ->orderBy('time', 'asc')
                 ->get();
         }
 
         $activityCount = $todayActivities->count();
-        $isBeforeClosingTime = $now->format('H:i') <= self::MONEV_CLOSING_TIME;
+        $monevClosesAt = $this->monevClosesAt($checkoutAttendance, $now);
+        $isBeforeClosingTime = !$monevClosesAt || $now->copy()->startOfMinute()->lte($monevClosesAt);
         $canSubmitMonev = ($user->role !== 'admin') && $hasCheckedIn && $isBeforeClosingTime && ($activityCount < 10);
 
         // Cek pengajuan cuti pending atau yang sedang aktif hari ini untuk user
@@ -98,6 +101,7 @@ class AttendanceController extends Controller
             'calendarStart' => $calendarStart,
             'calendarEnd' => $calendarEnd,
             'holidays' => $holidays,
+            'upcomingHolidays' => WorkCalendar::upcomingHolidays($now),
             'calendarAttendances' => $calendarAttendances,
             'today' => $now->locale('id')->translatedFormat('l, d F Y'),
             'todayActivities' => $todayActivities,
@@ -109,7 +113,9 @@ class AttendanceController extends Controller
             'checkoutAttendance' => $checkoutAttendance,
             'canCheckOut' => $now->gte($checkoutOpensAt),
             'checkOutStartTime' => $checkoutOpensAt->format('H:i'),
-            'monevClosingTime' => self::MONEV_CLOSING_TIME,
+            'monevDate' => $monevDate,
+            'monevClosingTime' => $monevClosesAt?->format('H:i'),
+            'minCheckoutActivities' => self::MIN_CHECKOUT_ACTIVITIES,
             'userPendingLeave' => $userPendingLeave,
             'todayApprovedLeave' => $todayApprovedLeave,
         ]);
@@ -287,6 +293,22 @@ class AttendanceController extends Controller
             return redirect()->back();
         }
 
+        if ($user->role !== 'admin') {
+            $activityCount = MonevActivity::where('user_id', $user->id)
+                ->whereDate('date', $attendance->date->toDateString())
+                ->count();
+
+            if ($activityCount < self::MIN_CHECKOUT_ACTIVITIES) {
+                $minimum = self::MIN_CHECKOUT_ACTIVITIES;
+                $msg = "Absen pulang memerlukan minimal {$minimum} kegiatan Monev. Baru {$activityCount} kegiatan tercatat.";
+                if ($request->wantsJson()) {
+                    return response()->json(['success' => false, 'message' => $msg], 422);
+                }
+                notify()->error($msg, 'Kegiatan Monev Belum Lengkap');
+                return redirect()->back();
+            }
+        }
+
         // Cek Geofencing lokasi kantor saat pulang
         $distance = $this->calculateDistance(
             (float) $request->latitude,
@@ -382,21 +404,34 @@ class AttendanceController extends Controller
         return SecurityShift::endsAt($shift, $date);
     }
 
+    private function monevClosesAt(?Attendance $attendance, Carbon $now): ?Carbon
+    {
+        if ($attendance?->shift === 'malam' && !$attendance->check_out_time) {
+            return null;
+        }
+
+        if (isset(SecurityShift::SCHEDULE[$attendance?->shift])) {
+            $date = Carbon::parse($attendance->date->toDateString(), $now->timezone);
+            return SecurityShift::endsAt($attendance->shift, $date);
+        }
+
+        return $now->copy()->setTimeFromTimeString(self::MONEV_CLOSING_TIME);
+    }
+
     /**
      * Simpan Kegiatan Monev Harian Pegawai (Maks 10 kegiatan per hari)
      */
     public function storeMonev(Request $request)
     {
         $now = Carbon::now('Asia/Jakarta');
-        $today = $now->toDateString();
         $user = auth()->user();
 
-        $hasCheckedIn = Attendance::where('user_id', $user->id)
-            ->whereDate('date', $today)
-            ->whereNotNull('check_in_time')
-            ->exists();
+        $attendance = Attendance::where('user_id', $user->id)
+            ->whereDate('date', $now->toDateString())
+            ->first();
+        $attendance = $this->attendanceForCheckout($user, $now, $attendance, $this->isSecurity($user));
 
-        if (!$hasCheckedIn) {
+        if (!$attendance?->check_in_time) {
             $msg = 'Lakukan absen masuk hari ini untuk mengisi aktivitas Monev.';
             if ($request->wantsJson()) {
                 return response()->json(['success' => false, 'message' => $msg], 422);
@@ -406,8 +441,9 @@ class AttendanceController extends Controller
         }
 
         // 1. Validasi Batas Waktu Pengisian
-        if ($now->format('H:i') > self::MONEV_CLOSING_TIME) {
-            $msg = 'Batas waktu pengisian monev kegiatan hari ini adalah sampai pukul ' . self::MONEV_CLOSING_TIME . ' WIB. Form pengisian telah ditutup.';
+        $monevClosesAt = $this->monevClosesAt($attendance, $now);
+        if ($monevClosesAt && $now->copy()->startOfMinute()->gt($monevClosesAt)) {
+            $msg = 'Batas waktu pengisian kegiatan Monev adalah pukul ' . $monevClosesAt->format('H:i') . ' WIB.';
             if ($request->wantsJson()) {
                 return response()->json(['success' => false, 'message' => $msg], 422);
             }
@@ -416,8 +452,9 @@ class AttendanceController extends Controller
         }
 
         // 2. Validasi Kuota Maksimal 10 Kegiatan Per Hari
+        $monevDate = $attendance->date->toDateString();
         $existingCount = MonevActivity::where('user_id', $user->id)
-            ->whereDate('date', $today)
+            ->whereDate('date', $monevDate)
             ->count();
 
         if ($existingCount >= 10) {
@@ -452,7 +489,7 @@ class AttendanceController extends Controller
 
         MonevActivity::create([
             'user_id' => $user->id,
-            'date' => $today,
+            'date' => $monevDate,
             'time' => $now->toTimeString(),
             'activity_description' => $validated['activity_description'],
             'obstacle' => $request->input('obstacle', 'Tidak ada kendala'),

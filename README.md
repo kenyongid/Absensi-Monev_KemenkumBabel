@@ -13,7 +13,7 @@ Aplikasi internal untuk mencatat presensi dan kegiatan harian, mengelola pengaju
 | Presensi | Absen masuk dan pulang dengan validasi radius kantor dan foto langsung dari kamera browser. |
 | Aktivitas Monev | Catat kegiatan harian, kendala, dan bukti foto. Aktivitas dapat direkap berdasarkan periode dan pegawai. |
 | Izin dan cuti | Ajukan permohonan dengan lampiran bila diperlukan. Admin dan supervisor dapat meninjau pengajuan melalui notifikasi di navbar. |
-| Dashboard dan laporan | Pantau grafik kehadiran yang diperbarui setiap 30 detik. Cetak atau simpan rekap harian, bulanan, dan tahunan sebagai PDF melalui browser. |
+| Dashboard dan laporan | Pantau kartu statistik kehadiran yang diperbarui setiap 30 detik. Cetak atau simpan rekap harian, bulanan, dan tahunan sebagai PDF melalui browser. |
 | Profil dan pengelolaan SDM | Pengguna dapat memperbarui foto dan biodata sendiri. Admin mengelola akun, divisi, hak akses, serta pengaturan lokasi dan jam presensi. |
 
 ## Hak akses
@@ -28,7 +28,7 @@ Divisi yang tersedia meliputi **Petugas Kebersihan, Satpam, Driver, dan Kabag (K
 
 ## Menjalankan secara lokal
 
-Proyek menggunakan Laravel 11, Blade, Tailwind CSS, dan Vite. Siapkan **PHP 8.2 atau lebih baru**, Composer, dan MySQL. Perintah berikut menggunakan PowerShell dan bisa dijalankan dari terminal Laragon.
+Proyek menggunakan Laravel 12, Blade, Tailwind CSS, dan Vite 7. Siapkan **PHP 8.2 atau lebih baru**, Node.js 22.12 atau lebih baru, Composer, dan MySQL. Perintah berikut menggunakan PowerShell dan bisa dijalankan dari terminal Laragon.
 
 1. Nyalakan MySQL, buat database kosong, lalu jalankan perintah berikut dari folder proyek.
 

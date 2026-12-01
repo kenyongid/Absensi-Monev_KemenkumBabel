@@ -1,4 +1,4 @@
-<nav class="app-header" aria-label="Bar atas">
+<header class="app-header">
     <div class="app-header-inner">
         <div class="app-header-start">
             <button type="button" class="header-icon sidebar-toggle" data-sidebar-toggle
@@ -9,7 +9,6 @@
                 <img src="{{ asset('kemenkum.png') }}" alt="" width="34" height="34">
                 <div class="app-brand-text">
                     <strong>{{ config('app.name') }}</strong>
-                    <span>Kanwil Kemenkum Babel</span>
                 </div>
             </div>
         </div>
@@ -57,4 +56,4 @@
             </form>
         </div>
     </div>
-</nav>
+</header>

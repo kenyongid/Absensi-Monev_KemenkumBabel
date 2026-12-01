@@ -1,4 +1,4 @@
 <footer class="app-footer">
+    <span>{{ config('app.name') }} · Kanwil Kementerian Hukum Kepulauan Bangka Belitung</span>
     <span>&copy; {{ now()->year }} Fadhil Raihan</span>
-    <span><strong>{{ config('app.name') }}</strong> &middot; {{ config('app.brand_description') }}</span>
 </footer>

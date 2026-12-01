@@ -115,3 +115,30 @@ document.getElementById('employeeActivitiesModal').addEventListener('click', fun
         closeEmployeeActivities();
     }
 });
+
+const attendanceSummary = document.querySelector('[data-attendance-summary]');
+if (attendanceSummary) {
+    const status = attendanceSummary.querySelector('[data-attendance-status]');
+    let refreshing = false;
+
+    async function refreshAttendanceSummary() {
+        if (document.hidden || refreshing) return;
+        refreshing = true;
+        try {
+            const response = await fetch(attendanceSummary.dataset.url, { headers: { Accept: 'application/json' } });
+            if (!response.ok) throw new Error('Statistik belum tersedia');
+            const stats = await response.json();
+            attendanceSummary.querySelectorAll('[data-attendance-value]').forEach(value => {
+                value.textContent = stats[value.dataset.attendanceValue];
+            });
+            status.textContent = 'Pembaruan otomatis setiap 30 detik';
+        } catch {
+            status.textContent = 'Pembaruan tertunda. Kartu menampilkan data terakhir.';
+        } finally {
+            refreshing = false;
+        }
+    }
+
+    setInterval(refreshAttendanceSummary, 30_000);
+    document.addEventListener('visibilitychange', refreshAttendanceSummary);
+}

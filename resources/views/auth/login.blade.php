@@ -10,7 +10,7 @@
             </div>
 
             <div class="login-panel">
-                <h2 id="login-title">Masuk ke akun</h2>
+                <h2 id="login-title">Masuk ke SAPA</h2>
 
                 <form method="POST" action="{{ route('authenticate') }}" id="login-form" data-submit-message="Sedang masuk…">
                     @csrf
@@ -43,4 +43,5 @@
             </div>
         </section>
     </main>
+    <x-layouts.footer />
 </x-layout-app>

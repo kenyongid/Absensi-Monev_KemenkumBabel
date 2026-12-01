@@ -68,8 +68,9 @@
     </div>
 
     @if($user->role === 'admin')
-        <details class="mt-4 rounded-lg border p-3" @if(session('holiday_message') || $errors->hasAny(['date', 'name'])) open @endif>
+        <details id="kelola-hari-libur" class="mt-4 rounded-lg border p-3" @if(session('holiday_message') || $errors->hasAny(['date', 'name'])) open @endif>
             <summary class="cursor-pointer font-semibold">Kelola Hari Libur</summary>
+            <p class="mt-2 text-sm text-gray-600">Hari libur yang disimpan tampil untuk pegawai di kalender dan pengumuman libur.</p>
             @if(session('holiday_message'))
                 <p role="status" class="mt-2 text-sm text-emerald-700">{{ session('holiday_message') }}</p>
             @endif

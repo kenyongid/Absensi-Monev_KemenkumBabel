@@ -1,20 +1,9 @@
 import Swal from 'sweetalert2';
 import './bootstrap';
-import '../css/app.css';
+import './layout';
 
 // Jadikan Swal global agar dapat diakses dari view Blade manapun
 window.Swal = Swal;
-
-// Visual feedback saat tombol diklik: efek shadow tactile (warna asli tombol tetap dipertahankan)
-document.addEventListener('click', function(e) {
-    const btn = e.target.closest('button, a.btn, [role="button"], .tab-btn');
-    if (btn && !btn.hasAttribute('disabled')) {
-        btn.classList.add('btn-clicked');
-        setTimeout(() => {
-            btn.classList.remove('btn-clicked');
-        }, 200);
-    }
-});
 
 // Modal delete user start
 document.addEventListener('DOMContentLoaded', function() {

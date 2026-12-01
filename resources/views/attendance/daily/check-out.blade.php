@@ -7,7 +7,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
                 </svg>
             </span>
-            <h3 class="font-bold text-gray-800">2. Absen Pulang</h3>
+            <h3 class="font-bold text-gray-800">Absen pulang</h3>
         </div>
         @if($attendance && $attendance->check_out_time)
             <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">Sudah Pulang</span>
@@ -42,6 +42,15 @@
                     Absen pulang berhasil diverifikasi
                 </div>
             </div>
+        </div>
+    @elseif($attendance && $attendance->check_in_time && $user->role !== 'admin' && $activityCount < $minCheckoutActivities)
+        <div class="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
+            <p class="font-semibold">Absen pulang memerlukan minimal {{ $minCheckoutActivities }} kegiatan Monev.</p>
+            <p class="mt-1">{{ $activityCount }} dari {{ $minCheckoutActivities }} kegiatan wajib sudah tercatat.</p>
+            @if(!$canCheckOut)
+                <p class="mt-1">Absen pulang dibuka mulai pukul {{ $checkOutStartTime }} WIB.</p>
+            @endif
+            <a href="#monev-section" class="mt-2 inline-block font-semibold underline">Lihat kegiatan Monev</a>
         </div>
     @elseif($attendance && $attendance->check_in_time && !$canCheckOut)
         <div class="rounded-xl bg-gray-50 p-4 text-sm text-gray-600">

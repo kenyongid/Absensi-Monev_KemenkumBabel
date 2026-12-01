@@ -17,6 +17,15 @@ class WorkCalendar
             ->orderBy('date')->pluck('name', 'date');
     }
 
+    public static function upcomingHolidays(Carbon $today): Collection
+    {
+        return DB::table('attendance_holidays')
+            ->where('date', '>=', $today->toDateString())
+            ->orderBy('date')
+            ->limit(5)
+            ->pluck('name', 'date');
+    }
+
     public static function schedule(Carbon $date, Collection $holidays): string
     {
         return match (true) {

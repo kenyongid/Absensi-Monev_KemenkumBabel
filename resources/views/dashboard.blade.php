@@ -1,9 +1,10 @@
 <x-layouts.layout :title="$title" :active="$active">
-    <div class="max-w-7xl mx-auto py-6 px-4">
+    <div class="max-w-7xl mx-auto">
         @include('dashboard.header')
         @if($dayOffLabel)
             <p class="mb-4 rounded-xl bg-blue-50 p-4 font-semibold text-blue-800">Libur kerja · {{ $dayOffLabel }}</p>
         @endif
+        @include('dashboard.overview')
         @include('dashboard.tab-navigation')
 
         @include('dashboard.all-employees')

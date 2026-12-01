@@ -1,5 +1,3 @@
-const clickEffects = new WeakMap();
-
 document.getElementById('logout-form')?.addEventListener('submit', event => {
     if (!window.confirm('Keluar dari akun sekarang?')) event.preventDefault();
 });
@@ -52,15 +50,6 @@ if (submitProgress) {
 
     window.addEventListener('pageshow', clearSubmitProgress);
 }
-
-document.addEventListener('click', ({ target }) => {
-    const action = target.closest('button, a, summary, [role="button"]');
-    if (!action || action.matches(':disabled, [aria-disabled="true"]')) return;
-
-    clearTimeout(clickEffects.get(action));
-    action.classList.add('btn-clicked');
-    clickEffects.set(action, setTimeout(() => action.classList.remove('btn-clicked'), 250));
-});
 
 async function refreshPendingLeaveNotice(notifications) {
     const message = notifications.querySelector('[data-notice-message]');
@@ -143,12 +132,6 @@ document.querySelectorAll('.app-content table').forEach(table => {
     if (table.hasAttribute('data-mobile-pages')) addMobilePagination(table, scrollArea);
 });
 
-document.querySelectorAll('.app-sidebar a').forEach(link => {
-    const label = link.querySelector('span')?.textContent.trim();
-    if (label) link.setAttribute('aria-label', label);
-    if (link.classList.contains('bg-sky-blue')) link.setAttribute('aria-current', 'page');
-});
-
 const sidebar = document.getElementById('app-sidebar');
 const sidebarToggle = document.querySelector('[data-sidebar-toggle]');
 if (sidebar && sidebarToggle) {
@@ -201,62 +184,4 @@ if (notifications) {
         notifications.open = false;
         notifications.querySelector('summary').focus();
     });
-}
-
-const attendanceChart = document.querySelector('[data-attendance-chart]');
-if (attendanceChart) {
-    const status = attendanceChart.querySelector('[data-chart-status]');
-    let refreshing = false;
-
-    async function refreshChart() {
-        if (document.hidden || refreshing) return;
-        refreshing = true;
-        try {
-            const response = await fetch(attendanceChart.dataset.url, { headers: { Accept: 'application/json' } });
-            if (!response.ok) throw new Error('Statistik belum tersedia');
-            const stats = await response.json();
-            attendanceChart.querySelectorAll('[data-chart-value]').forEach(value => {
-                value.textContent = stats[value.dataset.chartValue];
-            });
-            attendanceChart.querySelectorAll('[data-chart-meter]').forEach(meter => {
-                meter.max = Math.max(1, stats.total_karyawan);
-                meter.value = stats[meter.dataset.chartMeter];
-            });
-            status.textContent = 'Pembaruan otomatis setiap 30 detik';
-        } catch {
-            status.textContent = 'Pembaruan tertunda. Grafik menampilkan data terakhir.';
-        } finally {
-            refreshing = false;
-        }
-    }
-
-    setInterval(refreshChart, 30_000);
-    document.addEventListener('visibilitychange', refreshChart);
-}
-
-const statValues = [...document.querySelectorAll('[data-count-up], [data-chart-value], [data-chart-meter]')];
-if (statValues.length && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const counters = statValues.map(element => {
-        const property = element.tagName === 'METER' ? 'value' : 'textContent';
-        const finalValue = Number(element[property]);
-        return { element, property, finalValue };
-    }).filter(({ finalValue }) => Number.isFinite(finalValue) && finalValue > 0);
-
-    if (counters.length) {
-        const duration = 650;
-        let startTime;
-        counters.forEach(({ element, property }) => { element[property] = 0; });
-
-        function animateStats(time) {
-            startTime ??= time;
-            const progress = Math.min((time - startTime) / duration, 1);
-            const eased = 1 - (1 - progress) ** 3;
-            counters.forEach(({ element, property, finalValue }) => {
-                element[property] = property === 'value' ? finalValue * eased : Math.round(finalValue * eased);
-            });
-            if (progress < 1) requestAnimationFrame(animateStats);
-        }
-
-        requestAnimationFrame(animateStats);
-    }
 }

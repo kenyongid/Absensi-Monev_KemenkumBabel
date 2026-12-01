@@ -5,13 +5,6 @@ export default {
     "./resources/**/*.js",
     "./resources/**/*.vue",
   ],
-  theme: {
-    extend: {
-      fontFamily: {
-        sans: ['Montserrat', 'sans-serif'],
-      },
-    },
-  },
   plugins: [],
 }
 

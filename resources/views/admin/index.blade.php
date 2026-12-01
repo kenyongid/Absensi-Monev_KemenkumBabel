@@ -1,5 +1,9 @@
 <x-layouts.layout :title="$title" :active="$active">
-    <main class="max-w-screen w-full mx-auto rounded-xl bg-white border">
+    <x-layouts.page-heading title="Pegawai">
+        <a href="{{ route('admin.create') }}" class="app-action">Tambah pegawai</a>
+    </x-layouts.page-heading>
+
+    <section aria-label="Daftar pegawai" class="w-full rounded-xl bg-white border">
         <!-- Search and Add Button -->
         <div class="admin-toolbar flex items-center justify-between mb-2 pt-3 px-6">
             <form action="{{ route('admin.index') }}" method="GET" class="flex flex-wrap items-center gap-2">
@@ -28,15 +32,6 @@
                 </div>
                 <button type="submit" class="app-action">Cari</button>
             </form>
-            <a href="{{ route('admin.create') }}"
-                class="btn-colorful bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-700 hover:to-indigo-800 cursor-pointer text-white text-xs px-4 py-2 rounded-xl shadow-md flex justify-center items-center gap-1.5 transition border border-transparent">
-                <svg class="size-4 text-white" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24"
-                    height="24" fill="none" viewBox="0 0 24 24">
-                    <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M5 12h14m-7 7V5" />
-                </svg>
-                Tambah pegawai
-            </a>
         </div>
 
         <!-- Table -->
@@ -45,11 +40,11 @@
                 <thead class="bg-[#F9F9F9]">
                     <tr>
                         <th class="w-[3%] pl-4 py-2 primary-gray text-left font-medium text-sm">No</th>
-                        <th class="w-[10%] px-4 py-2 primary-gray text-left font-medium text-sm">Username</th>
+                        <th class="w-[10%] px-4 py-2 primary-gray text-left font-medium text-sm">Nama</th>
                         <th class="w-[8%] px-4 py-2 primary-gray text-left font-medium text-sm">Divisi</th>
                         <th class="w-[3%] px-2 py-2 primary-gray text-left font-medium text-sm">Role</th>
                         <th class="w-[8%] px-4 py-2 primary-gray text-left font-medium text-sm">Email</th>
-                        <th class="w-44 px-4 py-2 primary-gray text-center font-medium text-sm">Action</th>
+                        <th class="w-44 px-4 py-2 primary-gray text-center font-medium text-sm">Tindakan</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-200">
@@ -63,12 +58,12 @@
                                 <a href="{{ route('admin.edit', $employee->id) }}" class="font-bold text-gray-900 hover:text-blue-600 transition flex items-center gap-1.5" title="Klik untuk edit data">
                                     <img src="{{ $employee->photo ? asset('storage/' . $employee->photo) : asset('blank_profile.png') }}"
                                         alt="" width="32" height="32" loading="lazy" class="w-8 h-8 rounded-full object-cover">
-                                    {{ $employee->user->name ?? 'No username' }}
+                                    {{ $employee->user->name ?? 'Tanpa nama' }}
                                 </a>
                             </td>
                             <td class="px-2 py-2.5 text-sm">
                                 <span class="px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-gray-100 text-gray-700">
-                                    {{ $employee->role->name ?? 'No devisi' }}
+                                    {{ $employee->role->name ?? 'Belum ditetapkan' }}
                                 </span>
                             </td>
                             <td class="px-4 py-2.5 text-sm">
@@ -118,7 +113,7 @@
                 </div>
             @endif
         </div>
-    </main>
+    </section>
 </x-layouts.layout>
 <script>
     // SweetAlert Konfirmasi Hapus Langsung dari Tabel Admin
