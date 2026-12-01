@@ -13,6 +13,7 @@ class Attendance extends Model
         'user_id',
         'employee_id',
         'date',
+        'shift',
         'check_in_time',
         'check_in_photo',
         'check_in_lat',

@@ -30,6 +30,7 @@
         <p class="text-xs font-semibold tracking-wide">{{ config('app.name') }}</p>
         <h4 class="text-sm font-semibold text-gray-700 uppercase">TENAGA NON-ASN / PPNPN TAHUN {{ $year }}</h4>
         <p class="text-xs text-gray-500 mt-1">Periode {{ $monthName }} · {{ $office->office_name }}</p>
+        <p class="text-xs text-gray-500 mt-1">{{ count($daysOff) }} hari libur kerja dalam periode ini.</p>
     </div>
 
     @if($targetUser)

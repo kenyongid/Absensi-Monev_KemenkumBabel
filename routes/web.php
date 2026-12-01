@@ -51,6 +51,9 @@ Route::middleware('auth')->group(function () {
 
   // Attendance & Monev Non-ASN
   Route::get('/attendance', [AttendanceController::class, 'index'])->name('attendance.index');
+  Route::post('/attendance/holidays', [AttendanceController::class, 'saveHoliday'])->name('attendance.holidays.store');
+  Route::delete('/attendance/holidays/{date}', [AttendanceController::class, 'deleteHoliday'])
+      ->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}')->name('attendance.holidays.destroy');
   Route::post('/attendance/checkin', [AttendanceController::class, 'checkIn'])->name('attendance.checkin');
   Route::post('/attendance/checkout', [AttendanceController::class, 'checkOut'])->name('attendance.checkout');
   Route::post('/attendance/monev', [AttendanceController::class, 'storeMonev'])->name('attendance.monev.store');

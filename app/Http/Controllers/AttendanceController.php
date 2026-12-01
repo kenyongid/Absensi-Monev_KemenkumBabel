@@ -7,6 +7,8 @@ use App\Models\Employee;
 use App\Models\MonevActivity;
 use App\Models\OfficeSetting;
 use App\Models\User;
+use App\Support\SecurityShift;
+use App\Support\WorkCalendar;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,9 +16,13 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class AttendanceController extends Controller
 {
+    private const CHECK_OUT_START_TIME = '16:00';
+    private const MONEV_CLOSING_TIME = '15:30';
+
     public function __construct()
     {
         $this->middleware('auth');
@@ -25,16 +31,31 @@ class AttendanceController extends Controller
     /**
      * Dashboard Presensi Harian Non-ASN
      */
-    public function index()
+    public function index(Request $request)
     {
         $user = auth()->user();
         $now = Carbon::now('Asia/Jakarta');
         $today = $now->toDateString();
         $office = OfficeSetting::getActive();
+        $schedule = WorkCalendar::todaySchedule($now);
+        $month = $request->validate(['calendar_month' => 'nullable|date_format:Y-m'])['calendar_month'] ?? $now->format('Y-m');
+        $calendarStart = Carbon::createFromFormat('!Y-m', $month, WorkCalendar::TIMEZONE);
+        $calendarEnd = $calendarStart->copy()->endOfMonth();
+        $holidays = WorkCalendar::holidays($calendarStart, $calendarEnd);
+        $calendarAttendances = Attendance::where('user_id', $user->id)
+            ->whereBetween('date', [$calendarStart->toDateString(), $calendarEnd->toDateString()])
+            ->get()->keyBy(fn (Attendance $record) => $record->date->toDateString());
 
         $attendance = Attendance::where('user_id', $user->id)
             ->whereDate('date', $today)
             ->first();
+        $isSecurity = $this->isSecurity($user);
+        $hasCheckedIn = (bool) $attendance?->check_in_time;
+        $checkoutAttendance = $this->attendanceForCheckout($user, $now, $attendance, $isSecurity);
+        if (!$hasCheckedIn && $now->format('H:i') < SecurityShift::SCHEDULE['malam']['end']) {
+            $attendance = $checkoutAttendance;
+        }
+        $checkoutOpensAt = $this->checkoutOpensAt($checkoutAttendance, $now, $office);
 
         // Ambil semua entri kegiatan monev hari ini
         if ($user->role === 'admin') {
@@ -50,8 +71,8 @@ class AttendanceController extends Controller
         }
 
         $activityCount = $todayActivities->count();
-        $isBeforeClosingTime = $now->format('H:i') <= '14:30';
-        $canSubmitMonev = ($user->role !== 'admin') && $isBeforeClosingTime && ($activityCount < 10);
+        $isBeforeClosingTime = $now->format('H:i') <= self::MONEV_CLOSING_TIME;
+        $canSubmitMonev = ($user->role !== 'admin') && $hasCheckedIn && $isBeforeClosingTime && ($activityCount < 10);
 
         // Cek pengajuan cuti pending atau yang sedang aktif hari ini untuk user
         $userPendingLeave = \App\Models\Administration::where('user_id', $user->id)
@@ -71,12 +92,24 @@ class AttendanceController extends Controller
             'user' => $user,
             'attendance' => $attendance,
             'office' => $office,
+            'todayDate' => $today,
+            'schedule' => $schedule,
+            'attendanceClosed' => !$isSecurity && WorkCalendar::isDayOff($schedule),
+            'calendarStart' => $calendarStart,
+            'calendarEnd' => $calendarEnd,
+            'holidays' => $holidays,
+            'calendarAttendances' => $calendarAttendances,
             'today' => $now->locale('id')->translatedFormat('l, d F Y'),
             'todayActivities' => $todayActivities,
             'activityCount' => $activityCount,
             'isBeforeClosingTime' => $isBeforeClosingTime,
+            'hasCheckedIn' => $hasCheckedIn,
             'canSubmitMonev' => $canSubmitMonev,
-            'monevClosingTime' => '14:30',
+            'securityShifts' => $isSecurity ? SecurityShift::SCHEDULE : [],
+            'checkoutAttendance' => $checkoutAttendance,
+            'canCheckOut' => $now->gte($checkoutOpensAt),
+            'checkOutStartTime' => $checkoutOpensAt->format('H:i'),
+            'monevClosingTime' => self::MONEV_CLOSING_TIME,
             'userPendingLeave' => $userPendingLeave,
             'todayApprovedLeave' => $todayApprovedLeave,
         ]);
@@ -87,18 +120,36 @@ class AttendanceController extends Controller
      */
     public function checkIn(Request $request)
     {
+        $user = auth()->user();
+        $isSecurity = $this->isSecurity($user);
+        $now = Carbon::now(WorkCalendar::TIMEZONE);
+        $isWfa = $this->validateAttendanceDay($request, $now, $isSecurity);
         $request->validate([
-            'latitude' => 'required|numeric',
-            'longitude' => 'required|numeric',
-            'photo' => 'required|string', // Base64 data URL
+            'latitude' => 'required|numeric|between:-90,90',
+            'longitude' => 'required|numeric|between:-180,180',
+            'photo' => 'required|string|max:4194330',
+            'shift' => $isSecurity ? ['required', 'string', Rule::in(array_keys(SecurityShift::SCHEDULE))] : ['exclude'],
         ], [
             'photo.required' => 'Foto wajah wajib diambil menggunakan kamera.',
             'latitude.required' => 'Titik lokasi GPS diperlukan untuk absensi.',
             'longitude.required' => 'Titik lokasi GPS diperlukan untuk absensi.',
+            'shift.required' => 'Pilih shift untuk absen masuk.',
+            'shift.in' => 'Pilihan shift tidak valid.',
         ]);
 
-        $user = auth()->user();
-        $today = Carbon::today()->toDateString();
+        $shift = $isSecurity ? $request->input('shift') : null;
+        $shiftStart = $shift ? SecurityShift::startForCheckIn($shift, $now) : null;
+        if ($shift && !$shiftStart) {
+            $schedule = SecurityShift::SCHEDULE[$shift];
+            $msg = "Absen masuk Shift {$schedule['label']} tersedia pukul {$schedule['start']}–{$schedule['end']} WIB.";
+            if ($request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => $msg], 422);
+            }
+            notify()->error($msg, 'Di Luar Jam Shift');
+            return redirect()->back();
+        }
+
+        $today = ($shiftStart ?? $now)->toDateString();
         $office = OfficeSetting::getActive();
 
         // Cek apakah sudah absen masuk hari ini
@@ -123,7 +174,7 @@ class AttendanceController extends Controller
         );
 
         // Validasi radius kantor
-        if ($distance > $office->radius_meters) {
+        if (!$isWfa && $distance > $office->radius_meters) {
             $msg = "Absen Ditolak! Anda berada di luar radius kantor ({$distance} meter dari kantor). Batas toleransi maksimal adalah {$office->radius_meters} meter. Absensi hanya diterima di lokasi kantor.";
             if ($request->wantsJson()) {
                 return response()->json(['success' => false, 'message' => $msg], 422);
@@ -136,29 +187,39 @@ class AttendanceController extends Controller
         $photoPath = $this->saveBase64Image($request->photo, 'attendance_checkin');
 
         // Tentukan status tepat waktu atau terlambat
-        $now = Carbon::now();
-        $checkInLimit = Carbon::parse($office->check_in_end);
-        $checkInStatus = $now->gt($checkInLimit) ? 'terlambat' : 'tepat_waktu';
-        $status = $now->gt($checkInLimit) ? 'terlambat' : 'hadir';
+        $isLate = $shiftStart
+            ? SecurityShift::isLate($shiftStart, $now)
+            : $now->gt($now->copy()->setTimeFromTimeString($office->check_in_end));
+        $checkInStatus = $isLate ? 'terlambat' : 'tepat_waktu';
+        $status = $isLate ? 'terlambat' : 'hadir';
 
         $employeeId = $user->employee ? $user->employee->id : null;
 
-        Attendance::updateOrCreate(
-            [
-                'user_id' => $user->id,
-                'date' => $today,
-            ],
-            [
-                'employee_id' => $employeeId,
-                'check_in_time' => $now->toTimeString(),
-                'check_in_photo' => $photoPath,
-                'check_in_lat' => $request->latitude,
-                'check_in_lng' => $request->longitude,
-                'check_in_distance' => $distance,
-                'check_in_status' => $checkInStatus,
-                'status' => $status,
-            ]
-        );
+        $checkInData = [
+            'employee_id' => $employeeId,
+            'shift' => $shift,
+            'check_in_time' => $now->toTimeString(),
+            'check_in_photo' => $photoPath,
+            'check_in_lat' => $request->latitude,
+            'check_in_lng' => $request->longitude,
+            'check_in_distance' => $distance,
+            'check_in_status' => $checkInStatus,
+            'status' => $status,
+        ];
+        try {
+            DB::transaction(function () use ($user, $today, $checkInData) {
+                User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+                $attendance = Attendance::firstOrNew(['user_id' => $user->id, 'date' => $today]);
+                if ($attendance->check_in_time) {
+                    throw ValidationException::withMessages(['attendance_id' => 'Anda sudah melakukan absen masuk untuk tanggal ini.']);
+                }
+
+                $attendance->fill($checkInData)->save();
+            });
+        } catch (\Throwable $error) {
+            Storage::disk('public')->delete($photoPath);
+            throw $error;
+        }
 
         $statusMsg = $checkInStatus === 'terlambat' ? ' (Terlambat)' : ' (Tepat Waktu)';
         $successMsg = 'Absen masuk berhasil direkam' . $statusMsg . ' pada jam ' . $now->format('H:i');
@@ -176,22 +237,37 @@ class AttendanceController extends Controller
      */
     public function checkOut(Request $request)
     {
+        $now = Carbon::now('Asia/Jakarta');
+        $user = auth()->user();
+        $isSecurity = $this->isSecurity($user);
+        $isWfa = $this->validateAttendanceDay($request, $now, $isSecurity);
+        $attendance = Attendance::where('user_id', $user->id)->whereDate('date', $now->toDateString())->first();
+        $attendance = $this->attendanceForCheckout($user, $now, $attendance, $isSecurity);
+        $submittedAttendance = $request->validate(['attendance_id' => 'sometimes|required|integer']);
+        if (isset($submittedAttendance['attendance_id']) && (int) $submittedAttendance['attendance_id'] !== $attendance?->id) {
+            throw ValidationException::withMessages(['attendance_id' => 'Data absensi sudah berubah. Muat ulang halaman sebelum absen pulang.']);
+        }
+
+        $office = OfficeSetting::getActive();
+        $checkoutOpensAt = $this->checkoutOpensAt($attendance, $now, $office);
+        if ($now->lt($checkoutOpensAt)) {
+            $msg = 'Absen pulang dibuka mulai pukul ' . $checkoutOpensAt->format('H:i') . ' WIB.';
+            if ($request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => $msg], 422);
+            }
+            notify()->error($msg, 'Absen Pulang Belum Dibuka');
+            return redirect()->back();
+        }
+
         $request->validate([
-            'latitude' => 'required|numeric',
-            'longitude' => 'required|numeric',
-            'photo' => 'required|string', // Foto wajah pulang (base64)
+            'latitude' => 'required|numeric|between:-90,90',
+            'longitude' => 'required|numeric|between:-180,180',
+            'photo' => 'required|string|max:4194330',
         ], [
             'photo.required' => 'Foto wajah saat pulang wajib diambil menggunakan kamera.',
             'latitude.required' => 'Titik lokasi GPS diperlukan untuk absensi pulang.',
             'longitude.required' => 'Titik lokasi GPS diperlukan untuk absensi pulang.',
         ]);
-
-        $user = auth()->user();
-        $now = Carbon::now('Asia/Jakarta');
-        $today = $now->toDateString();
-        $office = OfficeSetting::getActive();
-
-        $attendance = Attendance::where('user_id', $user->id)->whereDate('date', $today)->first();
 
         if (!$attendance || !$attendance->check_in_time) {
             $msg = 'Anda belum melakukan absen masuk hari ini.';
@@ -219,7 +295,7 @@ class AttendanceController extends Controller
             (float) $office->longitude
         );
 
-        if ($distance > $office->radius_meters) {
+        if (!$isWfa && $distance > $office->radius_meters) {
             $msg = "Absen Pulang Ditolak! Anda berada di luar radius kantor ({$distance} meter dari kantor). Batas toleransi adalah {$office->radius_meters} meter. Absen pulang hanya diterima di lokasi kantor.";
             if ($request->wantsJson()) {
                 return response()->json(['success' => false, 'message' => $msg], 422);
@@ -231,13 +307,21 @@ class AttendanceController extends Controller
         // Simpan foto wajah pulang
         $photoPath = $this->saveBase64Image($request->photo, 'attendance_checkout');
 
-        $attendance->update([
-            'check_out_time' => $now->toTimeString(),
-            'check_out_photo' => $photoPath,
-            'check_out_lat' => $request->latitude,
-            'check_out_lng' => $request->longitude,
-            'check_out_distance' => $distance,
-        ]);
+        try {
+            $updated = Attendance::whereKey($attendance->id)->whereNull('check_out_time')->update([
+                'check_out_time' => $now->toTimeString(),
+                'check_out_photo' => $photoPath,
+                'check_out_lat' => $request->latitude,
+                'check_out_lng' => $request->longitude,
+                'check_out_distance' => $distance,
+            ]);
+            if (!$updated) {
+                throw ValidationException::withMessages(['attendance_id' => 'Anda sudah melakukan absen pulang untuk shift ini.']);
+            }
+        } catch (\Throwable $error) {
+            Storage::disk('public')->delete($photoPath);
+            throw $error;
+        }
 
         $successMsg = 'Absen pulang berhasil diverifikasi dan disimpan pada jam ' . $now->format('H:i') . ' WIB.';
 
@@ -249,8 +333,57 @@ class AttendanceController extends Controller
         return redirect()->route('attendance.index');
     }
 
+    private function validateAttendanceDay(Request $request, Carbon $now, bool $isSecurity): bool
+    {
+        $request->validate(['attendance_date' => ['required', Rule::in([$now->toDateString()])]], [
+            'attendance_date.required' => 'Muat ulang halaman untuk membuka jadwal absensi hari ini.',
+            'attendance_date.in' => 'Absensi hanya tersedia pada tanggal yang sedang berjalan (WIB). Muat ulang halaman.',
+        ]);
+
+        if ($isSecurity) {
+            return false;
+        }
+
+        $schedule = WorkCalendar::todaySchedule($now);
+        if (WorkCalendar::isDayOff($schedule)) {
+            throw ValidationException::withMessages(['attendance_date' => 'Hari ini libur kerja. Absensi tidak dibuka.']);
+        }
+
+        return $schedule === 'wfa';
+    }
+
+    private function isSecurity(User $user): bool
+    {
+        return $user->employee?->role?->name === 'Satpam';
+    }
+
+    private function attendanceForCheckout(User $user, Carbon $now, ?Attendance $attendance, bool $isSecurity): ?Attendance
+    {
+        if (!$isSecurity) {
+            return $attendance;
+        }
+
+        return Attendance::where('user_id', $user->id)
+            ->whereDate('date', $now->copy()->subDay()->toDateString())
+            ->where('shift', 'malam')
+            ->whereNotNull('check_in_time')
+            ->whereNull('check_out_time')
+            ->first() ?? $attendance;
+    }
+
+    private function checkoutOpensAt(?Attendance $attendance, Carbon $now, OfficeSetting $office): Carbon
+    {
+        $shift = $attendance?->shift;
+        if (!isset(SecurityShift::SCHEDULE[$shift])) {
+            return $now->copy()->setTimeFromTimeString(max(self::CHECK_OUT_START_TIME, $office->check_out_start));
+        }
+
+        $date = Carbon::parse($attendance->date->toDateString(), $now->timezone);
+        return SecurityShift::endsAt($shift, $date);
+    }
+
     /**
-     * Simpan Kegiatan Monev Harian Pegawai (Maks 10 kegiatan, batas jam 14:30 WIB)
+     * Simpan Kegiatan Monev Harian Pegawai (Maks 10 kegiatan per hari)
      */
     public function storeMonev(Request $request)
     {
@@ -258,9 +391,23 @@ class AttendanceController extends Controller
         $today = $now->toDateString();
         $user = auth()->user();
 
-        // 1. Validasi Batas Waktu Pengisian (Maksimal jam 14:30 WIB)
-        if ($now->format('H:i') > '14:30') {
-            $msg = 'Batas waktu pengisian monev kegiatan hari ini adalah sampai pukul 14:30 WIB. Form pengisian telah ditutup.';
+        $hasCheckedIn = Attendance::where('user_id', $user->id)
+            ->whereDate('date', $today)
+            ->whereNotNull('check_in_time')
+            ->exists();
+
+        if (!$hasCheckedIn) {
+            $msg = 'Lakukan absen masuk hari ini untuk mengisi aktivitas Monev.';
+            if ($request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => $msg], 422);
+            }
+            notify()->error($msg, 'Absen Masuk Diperlukan');
+            return redirect()->back();
+        }
+
+        // 1. Validasi Batas Waktu Pengisian
+        if ($now->format('H:i') > self::MONEV_CLOSING_TIME) {
+            $msg = 'Batas waktu pengisian monev kegiatan hari ini adalah sampai pukul ' . self::MONEV_CLOSING_TIME . ' WIB. Form pengisian telah ditutup.';
             if ($request->wantsJson()) {
                 return response()->json(['success' => false, 'message' => $msg], 422);
             }
@@ -453,11 +600,19 @@ class AttendanceController extends Controller
             'user_id' => 'nullable|integer|min:1',
             'status' => 'nullable|in:hadir,terlambat,izin,sakit',
         ]);
-        $now = Carbon::now();
+        $now = Carbon::now(WorkCalendar::TIMEZONE);
         $yearly = ($validated['month'] ?? null) === 'all';
         $month = $yearly ? null : (int) ($validated['month'] ?? $now->month);
         $year = (int) ($validated['year'] ?? $now->year);
-        $start = Carbon::create($year, $month ?? 1, 1);
+        $start = Carbon::create($year, $month ?? 1, 1, 0, 0, 0, WorkCalendar::TIMEZONE);
+        $end = $yearly ? $start->copy()->endOfYear() : $start->copy()->endOfMonth();
+        $holidays = WorkCalendar::holidays($start, $end);
+        $daysOff = [];
+        for ($date = $start->copy(); $date->lte($end); $date->addDay()) {
+            if (WorkCalendar::isDayOff(WorkCalendar::schedule($date, $holidays))) {
+                $daysOff[] = $date->toDateString();
+            }
+        }
         $user = $request->user();
         $canManageAll = in_array($user->role, ['admin', 'supervisor'], true);
 
@@ -467,7 +622,8 @@ class AttendanceController extends Controller
             'yearly' => $yearly,
             'monthName' => $yearly ? 'Januari–Desember ' . $year : $start->locale('id')->translatedFormat('F Y'),
             'startDate' => $start->toDateString(),
-            'endDate' => ($yearly ? $start->copy()->endOfYear() : $start->copy()->endOfMonth())->toDateString(),
+            'endDate' => $end->toDateString(),
+            'daysOff' => $daysOff,
             'canManageAll' => $canManageAll,
             'selectedUserId' => $canManageAll ? ($validated['user_id'] ?? null) : $user->id,
             'statusFilter' => $validated['status'] ?? null,
@@ -476,7 +632,11 @@ class AttendanceController extends Controller
 
     private function recapQuery(Attendance|MonevActivity $model, array $period): \Illuminate\Database\Eloquent\Builder
     {
-        return $model->newQuery()->whereBetween('date', [$period['startDate'], $period['endDate']])
+        return $model->newQuery()
+            ->when($model instanceof Attendance, fn ($query) => $query->where(
+                fn ($query) => $query->where('status', '!=', 'alpha')->orWhereNotIn('date', $period['daysOff'])
+            ))
+            ->whereBetween('date', [$period['startDate'], $period['endDate']])
             ->when($period['selectedUserId'], fn ($query, $userId) => $query->where('user_id', $userId));
     }
 
@@ -509,12 +669,12 @@ class AttendanceController extends Controller
 
         $validated = $request->validate([
             'office_name' => 'required|string|max:255',
-            'latitude' => 'required|numeric',
-            'longitude' => 'required|numeric',
+            'latitude' => 'required|numeric|between:-90,90',
+            'longitude' => 'required|numeric|between:-180,180',
             'radius_meters' => 'required|integer|min:20|max:5000',
-            'check_in_start' => 'required',
-            'check_in_end' => 'required',
-            'check_out_start' => 'required',
+            'check_in_start' => 'required|date_format:H:i,H:i:s',
+            'check_in_end' => 'required|date_format:H:i,H:i:s',
+            'check_out_start' => 'required|date_format:H:i,H:i:s',
         ]);
 
         $office = OfficeSetting::getActive();
@@ -524,23 +684,49 @@ class AttendanceController extends Controller
         return redirect()->route('attendance.settings');
     }
 
+    public function saveHoliday(Request $request)
+    {
+        abort_unless($request->user()->role === 'admin', 403);
+        $validated = $request->validate([
+            'date' => 'required|date_format:Y-m-d|after_or_equal:1900-01-01|before_or_equal:9998-12-31',
+            'name' => 'required|string|max:255',
+        ]);
+
+        DB::table('attendance_holidays')->upsert([$validated], ['date'], ['name']);
+
+        return redirect()->route('attendance.index', ['calendar_month' => substr($validated['date'], 0, 7)])
+            ->with('holiday_message', 'Hari libur berhasil disimpan.');
+    }
+
+    public function deleteHoliday(Request $request, string $date)
+    {
+        abort_unless($request->user()->role === 'admin', 403);
+        [$year, $month, $day] = array_map('intval', explode('-', $date));
+        abort_unless(checkdate($month, $day, $year), 404);
+        DB::table('attendance_holidays')->where('date', $date)->delete();
+
+        return redirect()->route('attendance.index', ['calendar_month' => substr($date, 0, 7)])
+            ->with('holiday_message', 'Hari libur berhasil dihapus.');
+    }
+
     /**
      * Kalibrasi cepat titik lokasi kantor ke koordinat GPS perangkat saat ini
      */
     public function calibrateOffice(Request $request)
     {
+        abort_unless($request->user()->role === 'admin', 403);
+
         $validated = $request->validate([
-            'latitude' => 'required|numeric',
-            'longitude' => 'required|numeric',
+            'latitude' => 'required|numeric|between:-90,90',
+            'longitude' => 'required|numeric|between:-180,180',
             'radius_meters' => 'nullable|integer|min:50|max:5000',
         ]);
 
         $office = OfficeSetting::getActive();
         $office->update([
-            'office_name' => 'Kanwil Kemenkumham Kepulauan Bangka Belitung',
             'latitude' => $validated['latitude'],
             'longitude' => $validated['longitude'],
-            'radius_meters' => $request->input('radius_meters', max(500, $office->radius_meters)),
+            'radius_meters' => $validated['radius_meters'] ?? $office->radius_meters,
         ]);
 
         return response()->json([
@@ -620,18 +806,23 @@ class AttendanceController extends Controller
      */
     private function saveBase64Image(string $base64Data, string $folder): string
     {
-        if (preg_match('/^data:image\/(\w+);base64,/', $base64Data, $type)) {
-            $data = substr($base64Data, strpos($base64Data, ',') + 1);
-            $type = strtolower($type[1]);
-        } else {
-            $data = $base64Data;
-            $type = 'jpg';
+        $data = preg_replace('/^data:image\/[\w.+-]+;base64,/i', '', $base64Data);
+        $decodedData = base64_decode($data, true);
+        $image = $decodedData ? @getimagesizefromstring($decodedData) : false;
+        $extension = match ($image[2] ?? null) {
+            IMAGETYPE_JPEG => 'jpg',
+            IMAGETYPE_PNG => 'png',
+            IMAGETYPE_WEBP => 'webp',
+            default => null,
+        };
+        if (!$extension || strlen($decodedData) > 3 * 1024 * 1024) {
+            throw ValidationException::withMessages(['photo' => 'Ambil ulang foto dalam format JPG, PNG, atau WebP dengan ukuran maksimal 3 MB.']);
         }
 
-        $decodedData = base64_decode($data);
-        $fileName = $folder . '/' . Str::random(30) . '.' . $type;
-
-        Storage::disk('public')->put($fileName, $decodedData);
+        $fileName = $folder . '/' . Str::random(30) . '.' . $extension;
+        if (!Storage::disk('public')->put($fileName, $decodedData)) {
+            throw ValidationException::withMessages(['photo' => 'Foto gagal disimpan. Coba kirim ulang.']);
+        }
 
         return $fileName;
     }

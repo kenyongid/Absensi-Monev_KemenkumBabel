@@ -57,6 +57,8 @@
                             <span class="text-emerald-700">{{ $row['status'] }}</span>
                         @elseif(str_contains($row['status'], 'Izin'))
                             <span class="text-blue-700">{{ $row['status'] }}</span>
+                        @elseif($row['status'] === 'Libur Kerja')
+                            <span class="text-gray-700">{{ $row['status'] }}</span>
                         @else
                             <span class="text-red-700 font-bold">{{ $row['status'] }}</span>
                         @endif

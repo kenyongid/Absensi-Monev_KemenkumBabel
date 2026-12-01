@@ -1,0 +1,55 @@
+.attendance-grid > div {
+    min-width: 0;
+}
+
+.attendance-shift-select {
+    width: 100%;
+    padding: .55rem;
+    border: 1px solid #cbd5e1;
+    border-radius: .5rem;
+    color: #0f172a;
+    background: #fff;
+}
+
+@media (max-width: 640px) {
+    .attendance-page {
+        padding-inline: 0;
+    }
+
+    .attendance-page > div,
+    .attendance-grid > div {
+        padding-inline: 1rem;
+    }
+
+    .attendance-page > .attendance-grid {
+        padding-inline: 0;
+        gap: 1rem;
+    }
+
+    .attendance-camera-actions {
+        flex-wrap: wrap;
+    }
+
+    .attendance-page :is(button, a.btn-colorful, .attendance-shift-select) {
+        min-height: 44px;
+    }
+
+    .attendance-page :is(textarea, input, select),
+    .attendance-shift-popup select {
+        font-size: 16px;
+    }
+
+    .attendance-shift-popup select {
+        width: min(100%, 18rem);
+        margin-inline: auto;
+    }
+}
+
+.attendance-page .attendance-camera-video {
+    scale: none;
+    transform: none;
+}
+
+.attendance-page .attendance-camera-video.attendance-camera-corrected {
+    transform: scaleX(-1);
+}

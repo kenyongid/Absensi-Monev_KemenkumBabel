@@ -8,6 +8,7 @@ use App\Models\Employee;
 use App\Models\MonevActivity;
 use App\Models\OfficeSetting;
 use App\Models\User;
+use App\Support\WorkCalendar;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -29,7 +30,10 @@ class DashboardController extends Controller
             return redirect()->route('attendance.index');
         }
 
-        $today = Carbon::today()->toDateString();
+        $date = Carbon::today(WorkCalendar::TIMEZONE);
+        $today = $date->toDateString();
+        $holidays = WorkCalendar::holidays($date, $date);
+        $isDayOff = WorkCalendar::isDayOff(WorkCalendar::schedule($date, $holidays));
         $statsOnly = $request->expectsJson();
 
         // Ambil semua pegawai Non-ASN
@@ -88,7 +92,7 @@ class DashboardController extends Controller
                 } else {
                     $listTepatWaktu[] = $item;
                 }
-            } else {
+            } elseif (!$isDayOff) {
                 // Cek apakah Sakit atau Izin/Cuti
                 // Prioritas: attendance status sakit/izin lebih spesifik dari leave category
                 $attSakit = ($att && $att->status === 'sakit');
@@ -153,8 +157,9 @@ class DashboardController extends Controller
         return view('dashboard', [
             'title' => 'Dashboard Monitoring Aktivitas Pegawai Non-ASN',
             'active' => 'dashboard',
-            'today' => Carbon::now()->locale('id')->translatedFormat('l, d F Y'),
+            'today' => $date->locale('id')->translatedFormat('l, d F Y'),
             'todayDate' => $today,
+            'dayOffLabel' => $isDayOff ? $holidays->get($today, 'Libur akhir pekan') : null,
             'office' => OfficeSetting::getActive(),
             'stats' => $stats,
             'listMasuk' => $listMasuk,
@@ -172,7 +177,10 @@ class DashboardController extends Controller
      */
     public function printToday(Request $request)
     {
-        $today = Carbon::today()->toDateString();
+        $date = Carbon::today(WorkCalendar::TIMEZONE);
+        $today = $date->toDateString();
+        $holidays = WorkCalendar::holidays($date, $date);
+        $isDayOff = WorkCalendar::isDayOff(WorkCalendar::schedule($date, $holidays));
         $office = OfficeSetting::getActive();
         $employees = Employee::with(['user', 'role'])->get();
 
@@ -206,6 +214,9 @@ class DashboardController extends Controller
                 if ($empActivities->isNotEmpty()) {
                     $keterangan .= ' - Monev: ' . $empActivities->count() . ' kegiatan tercatat';
                 }
+            } elseif ($isDayOff) {
+                $status = 'Libur Kerja';
+                $keterangan = $holidays->get($today, 'Libur akhir pekan');
             } elseif ($leave) {
                 $status = 'Izin: ' . ucfirst(str_replace('_', ' ', $leave->leave_category));
                 $keterangan = $leave->description;
@@ -228,7 +239,7 @@ class DashboardController extends Controller
         }
 
         // Tanda Tangan QR Code Digital untuk Laporan Harian
-        $todayText = Carbon::now()->locale('id')->translatedFormat('l, d F Y');
+        $todayText = $date->locale('id')->translatedFormat('l, d F Y');
         $qrData = "KEMENTERIAN HUKUM RI\n" .
                   "DOKUMEN RESMI LAPORAN AKTIVITAS HARIAN NON-ASN\n" .
                   "TANGGAL: {$todayText}\n" .

@@ -16,9 +16,9 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'SIMON-KUMBABEL'),
+    'name' => env('APP_NAME', 'SAPA Kemenkum Babel'),
 
-    'brand_description' => 'Sistem Informasi Monitoring Aktivitas dan Kehadiran Pegawai Non-ASN Kanwil Kemenkum Babel',
+    'brand_description' => 'Sistem Absensi dan Pemantauan Aktivitas Pegawai Non-ASN Kanwil Kemenkum Babel',
 
     /*
     |--------------------------------------------------------------------------

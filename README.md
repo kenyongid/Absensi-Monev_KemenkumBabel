@@ -1,4 +1,6 @@
-# SIMON-KUMBABEL
+# SAPA Kemenkum Babel
+
+SAPA adalah singkatan dari Sistem Absensi dan Pemantauan Aktivitas.
 
 **Sistem Informasi Monitoring Aktivitas dan Kehadiran Pegawai Non-ASN Kanwil Kemenkum Babel**
 
@@ -45,7 +47,7 @@ Proyek menggunakan Laravel 11, Blade, Tailwind CSS, dan Vite. Siapkan **PHP 8.2 
    php artisan serve
    ```
 
-3. Buka aplikasi dan masuk dengan akun yang tersedia. Untuk mengisi database lokal baru dengan akun contoh dan data uji, jalankan `php artisan db:seed` satu kali. Akun admin contoh didefinisikan di [UserSeeder.php](database/seeders/UserSeeder.php). [Buka SIMON-KUMBABEL di server lokal](http://127.0.0.1:8000)
+3. Buka aplikasi dan masuk dengan akun yang tersedia. Untuk mengisi database lokal baru dengan akun contoh dan data uji, jalankan `php artisan db:seed` satu kali. Akun admin contoh didefinisikan di [UserSeeder.php](database/seeders/UserSeeder.php). [Buka SAPA Kemenkum Babel di server lokal](http://127.0.0.1:8000)
 
 ### Pengembangan aset frontend
 
@@ -67,4 +69,4 @@ Gunakan `npm run dev` di terminal terpisah saat mengerjakan aset dengan Vite.
 
 ---
 
-© 2026 Fadhil Raihan · SIMON-KUMBABEL
+© 2026 Fadhil Raihan · SAPA Kemenkum Babel

@@ -10,6 +10,7 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     @vite('resources/css/app.css')
     <link rel="stylesheet" href="{{ asset('css/kemenkum.css') }}">
+    @stack('styles')
     <script src="{{ asset('js/kemenkum.js') }}" defer></script>
     @notifyCss      
     <script src="https://cdn.jsdelivr.net/npm/notify-js"></script>      
