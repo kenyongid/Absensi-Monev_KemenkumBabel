@@ -5,7 +5,7 @@
     <div class="bg-white border-2 border-rose-300 rounded-2xl shadow-sm overflow-hidden">
         <div class="p-4 border-b bg-rose-50/70 flex justify-between items-center">
             <div>
-                <h3 class="font-extrabold text-rose-950 text-sm">Daftar Pegawai yang Belum Hadir / Tanpa Keterangan Hari Ini</h3>
+                <h3 class="font-extrabold text-rose-950 text-sm">Daftar Pegawai yang Belum Hadir / Tanpa Keterangan</h3>
                 <p class="text-xs text-rose-700">Dapat segera dihubungi untuk konfirmasi kehadiran atau penugasan lapangan.</p>
             </div>
             <span class="text-xs font-black text-rose-800 bg-rose-100 px-3 py-1 rounded-full border border-rose-300">
@@ -49,7 +49,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="py-8 text-center text-emerald-600 font-bold text-xs">Semua pegawai telah hadir atau memiliki keterangan izin resmi hari ini!</td>
+                            <td colspan="6" class="py-8 text-center text-emerald-600 font-bold text-xs">Semua pegawai telah hadir atau memiliki keterangan izin resmi pada tanggal ini!</td>
                         </tr>
                     @endforelse
                 </tbody>

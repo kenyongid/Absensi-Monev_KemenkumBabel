@@ -22,18 +22,30 @@
 }
 .dashboard-tabs button[aria-pressed="true"] { background: var(--brand-blue); border-color: var(--brand-yellow); color: white; }
 .dashboard-table-heading { padding: .7rem 1rem; border-bottom: 1px solid #ccddf5; }
-.dashboard-print-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; }
-.dashboard-print-form h2 { flex-basis: 100%; }
-.dashboard-print-form label { display: block; margin-bottom: .2rem; color: #344d71; font-size: .8rem; }
-.dashboard-print-form :is(select, input) {
-    min-height: 2.3rem;
+.dashboard-print-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    align-content: start;
+    gap: .85rem;
+}
+.dashboard-print-form > :is(h2, .dashboard-print-role, button) { grid-column: 1 / -1; }
+.dashboard-print-form > button { justify-self: start; }
+.dashboard-date-filter { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.dashboard-print-form label { display: block; margin-bottom: .25rem; }
+:is(.dashboard-print-form, .dashboard-date-filter) label { color: #344d71; font-size: .875rem; font-weight: 600; }
+:is(.dashboard-print-form, .dashboard-date-filter) :is(select, input) {
+    min-height: 2.5rem;
     padding: .25rem .6rem;
     border: 1px solid #90abd1;
     border-radius: .55rem;
     background: #f5f9ff;
     color: #123775;
 }
-.dashboard-print-form input { width: 6.5rem; }
+.dashboard-print-form :is(select, input) { width: 100%; }
+:is(.dashboard-print-form, .dashboard-date-filter) :is(select, input):focus-visible {
+    outline: 2px solid #205da1;
+    outline-offset: 2px;
+}
 .admin-toolbar { flex-wrap: wrap; gap: .75rem; }
 .app-content .table-filter {
     width: min(100%, 16rem);
@@ -91,13 +103,19 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 }
 .app-header :is(button, a, summary):focus-visible { outline-color: var(--brand-yellow); }
 .dashboard-overview { display: grid; gap: 1rem; margin-bottom: 1.5rem; }
-.dashboard-overview > * { min-width: 0; margin: 0; }
+.dashboard-overview-card {
+    min-width: 0;
+    margin: 0;
+    padding: 1.25rem;
+    border: 1px solid #ccddf5;
+    border-radius: .75rem;
+    background: #fff;
+}
 @media (min-width: 1050px) {
-    .dashboard-overview { grid-template-columns: minmax(0, 1.65fr) minmax(17rem, 1fr); align-items: start; }
+    .dashboard-overview { grid-template-columns: minmax(0, 1.65fr) minmax(17rem, 1fr); }
 }
 .dashboard-tabs button { min-height: 2.5rem; border-radius: .45rem; }
 .dashboard-tabs button:not([aria-pressed="true"]) { background: #fff; }
-.dashboard-print-form { background: #fff; }
 .app-content :is(.attendance-grid, .attendance-page #monev-section) .btn-colorful {
     background: var(--brand-blue);
     box-shadow: none;

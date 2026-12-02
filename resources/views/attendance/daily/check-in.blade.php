@@ -21,9 +21,10 @@
     @if($attendance && $attendance->check_in_time)
         <div class="flex items-center gap-4">
             @if($attendance->check_in_photo)
-                <img loading="lazy" decoding="async" src="{{ asset('storage/' . $attendance->check_in_photo) }}" alt="Foto Masuk"
+                <img loading="lazy" decoding="async" src="{{ route('photo.preview', ['path' => $attendance->check_in_photo]) }}" alt="Foto Masuk"
                     class="size-24 rounded-lg object-cover border-2 border-green-500 shadow-sm cursor-pointer hover:opacity-90"
-                    onclick="openPhotoModal(this.src, 'Foto Wajah Absen Masuk')">
+                    data-original="{{ route('photo.preview', ['path' => $attendance->check_in_photo, 'original' => 1]) }}"
+                    onclick="openPhotoModal(this.dataset.original, 'Foto Wajah Absen Masuk')">
             @endif
             <div class="space-y-1 text-sm">
                 <div class="text-xs text-gray-500">Waktu Masuk:</div>

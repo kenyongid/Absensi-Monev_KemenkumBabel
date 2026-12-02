@@ -53,3 +53,6 @@
 .attendance-page .attendance-camera-video.attendance-camera-corrected {
     transform: scaleX(-1);
 }
+#monev-form button[hidden] {
+    display: none;
+}

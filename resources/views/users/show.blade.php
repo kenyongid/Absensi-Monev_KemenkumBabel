@@ -17,7 +17,14 @@
             @csrf
             @method('PUT')
 
-            <h1 class="text-2xl font-bold text-gray-900">Profil Saya</h1>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h1 class="text-2xl font-bold text-gray-900">Profil Saya</h1>
+                <a href="{{ route($user->canMonitorAttendance() ? 'dashboard' : 'attendance.index') }}"
+                    class="app-action app-action-secondary gap-2">
+                    <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+                    Kembali
+                </a>
+            </div>
             @if(session('profile_saved'))
                 <p role="status" class="mt-3 rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-800">
                     {{ session('profile_saved') }}
@@ -29,7 +36,7 @@
 
             <div class="mt-5 flex flex-wrap items-center gap-4">
                 <img id="profile-photo-preview"
-                    src="{{ $employee?->photo ? asset('storage/' . $employee->photo) : asset('blank_profile.png') }}"
+                    src="{{ $employee?->photo ? route('photo.preview', ['path' => $employee->photo]) : asset('blank_profile.png') }}"
                     alt="Pratinjau foto profil" width="96" height="96"
                     class="w-24 h-24 rounded-full border border-blue-200 object-cover">
                 <div class="min-w-0">
@@ -45,8 +52,12 @@
 
             <dl class="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-xl border border-blue-200 p-4">
                 <div>
+                    <dt class="text-xs text-gray-600">Username</dt>
+                    <dd class="text-sm font-semibold">{{ $user->username }}</dd>
+                </div>
+                <div>
                     <dt class="text-xs text-gray-600">Akses akun</dt>
-                    <dd class="text-sm font-semibold">{{ ['admin' => 'Administrator', 'supervisor' => 'Supervisor', 'user' => 'Pengguna'][$user->role] ?? $user->role }}</dd>
+                    <dd class="text-sm font-semibold">{{ ['admin' => 'Administrator', 'supervisor' => 'Kabag / Supervisor', 'outsourcing' => 'Outsourcing', 'user' => 'Pengguna'][$user->role] ?? $user->role }}</dd>
                 </div>
                 <div>
                     <dt class="text-xs text-gray-600">Divisi / jabatan</dt>
@@ -90,6 +101,37 @@
             <button type="submit" class="app-action mt-5">Simpan profil</button>
         </form>
 
+        @if(in_array($user->role, ['supervisor', 'user'], true))
+            <form action="{{ route('users.profile.password') }}" method="POST"
+                class="mt-5 rounded-2xl border border-blue-200 bg-white p-4 shadow-sm sm:p-6" aria-labelledby="password-title">
+                @csrf
+                @method('PUT')
+                <h2 id="password-title" class="text-lg font-bold text-gray-900">Ganti kata sandi</h2>
+                @if(session('password_saved'))
+                    <p role="status" class="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+                        {{ session('password_saved') }}
+                    </p>
+                @endif
+                @if($errors->passwordUpdate->any())
+                    <p role="alert" class="mt-3 text-sm text-red-700">{{ $errors->passwordUpdate->first() }}</p>
+                @endif
+                <div class="mt-4 grid gap-4 sm:grid-cols-3">
+                    @foreach([
+                        'current_password' => ['Kata sandi saat ini', 'current-password'],
+                        'password' => ['Kata sandi baru', 'new-password'],
+                        'password_confirmation' => ['Konfirmasi kata sandi baru', 'new-password'],
+                    ] as $name => [$label, $autocomplete])
+                        <div class="min-w-0">
+                            <label for="profile-{{ $name }}" class="mb-1 block text-sm font-semibold">{{ $label }}</label>
+                            <input id="profile-{{ $name }}" name="{{ $name }}" type="password" autocomplete="{{ $autocomplete }}"
+                                @if($name !== 'current_password') minlength="8" maxlength="72" @endif
+                                required class="w-full rounded-xl border border-blue-200 px-3 py-2 text-sm">
+                        </div>
+                    @endforeach
+                </div>
+                <button type="submit" class="app-action mt-4">Simpan kata sandi</button>
+            </form>
+        @endif
     </section>
 
     <script>

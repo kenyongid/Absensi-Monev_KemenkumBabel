@@ -6,11 +6,90 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable;
+
+    public const USERNAME_RULE = 'regex:/\A[a-z0-9][a-z0-9._-]{2,39}\z/';
+
+    public static function availableUsername(string $email): string
+    {
+        $localPart = strtolower(explode('@', $email, 2)[0]);
+        $base = trim(preg_replace('/[^a-z0-9._-]+/', '-', $localPart), '.-_');
+        $base = strlen($base) >= 3 ? substr($base, 0, 40) : 'akun' . ($base ? '-' . $base : '');
+        $username = $base;
+        for ($number = 2; static::where('username', $username)->exists(); $number++) {
+            $suffix = '-' . $number;
+            $username = substr($base, 0, 40 - strlen($suffix)) . $suffix;
+        }
+        return $username;
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (User $user) {
+            if (!$user->username && Schema::hasColumn('users', 'username')) {
+                $user->username = static::availableUsername($user->email);
+            }
+        });
+        $revokeResetLinks = fn (User $user) => DB::connection($user->getConnectionName())
+            ->table(config('auth.passwords.users.table'))
+            ->whereIn('email', array_unique([$user->getOriginal('email') ?? $user->email, $user->email]))
+            ->delete();
+
+        static::created($revokeResetLinks);
+        static::deleted($revokeResetLinks);
+        static::updated(function (User $user) use ($revokeResetLinks) {
+            if ($user->wasChanged(['email', 'password'])) {
+                $revokeResetLinks($user);
+            }
+        });
+    }
+
+    public function requiresEmailOtp(): bool
+    {
+        return $this->role === 'admin' || ($this->role === 'supervisor' && config('auth.staff_email_verification'));
+    }
+
+    public function emailOtpSessionKey(): string
+    {
+        return hash_hmac('sha256', json_encode([$this->id, $this->role, $this->email, $this->password]), (string) config('app.key'));
+    }
+
+    public const ATTENDANCE_MONITORS = ['admin', 'supervisor', 'outsourcing'];
+
+    public function canMonitorAttendance(): bool
+    {
+        return in_array($this->role, self::ATTENDANCE_MONITORS, true);
+    }
+
+    public function canSubmitAttendance(): bool
+    {
+        return $this->role === 'user';
+    }
+
+    public function scopeNonAsn(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
+    {
+        return $query->where('role', 'user');
+    }
+
+    public function scopeVisibleTo(\Illuminate\Database\Eloquent\Builder $query, User $viewer): \Illuminate\Database\Eloquent\Builder
+    {
+        if ($viewer->role !== 'outsourcing') {
+            return $query;
+        }
+
+        $companyId = $viewer->employee?->outsourcing_company_id;
+        if ($companyId === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->nonAsn()->whereHas('employee', fn ($employee) => $employee->where('outsourcing_company_id', $companyId));
+    }
 
     /**
      * The attributes that are mass assignable.
@@ -19,6 +98,7 @@ class User extends Authenticatable
      */
     protected $fillable = [
         'name', 
+        'username',
         'email', 
         'password', 
         'role'

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ $title }} | {{ config('app.name') }}</title>
     <link rel="icon" type="image/png" href="{{ asset('kemenkum.png') }}">
-    <script src="https://cdn.tailwindcss.com"></script>
+    @vite('resources/css/app.css')
     <style>
         @media print {
             .no-print { display: none !important; }
@@ -25,11 +25,16 @@
 
     <!-- Kop Surat Instansi / Non-ASN -->
     <div class="border-b-2 border-gray-800 pb-4 mb-6 text-center">
+        <img src="{{ asset('kemenkum.png') }}" alt="Logo Kementerian Hukum" width="64" height="64"
+            class="mx-auto mb-3 h-16 w-16 object-contain">
         <h2 class="text-xl font-bold tracking-wide uppercase">PEMERINTAH REPUBLIK INDONESIA</h2>
         <h3 class="text-lg font-bold tracking-wider uppercase">LAPORAN REKAPITULASI PRESENSI & MONITORING EVALUASI (MONEV)</h3>
         <p class="text-xs font-semibold tracking-wide">{{ config('app.name') }}</p>
         <h4 class="text-sm font-semibold text-gray-700 uppercase">TENAGA NON-ASN / PPNPN TAHUN {{ $year }}</h4>
         <p class="text-xs text-gray-500 mt-1">Periode {{ $monthName }} · {{ $office->office_name }}</p>
+        @if($selectedRole)
+            <p class="text-xs text-gray-500 mt-1">Jabatan {{ $selectedRole->name }}</p>
+        @endif
         <p class="text-xs text-gray-500 mt-1">{{ count($daysOff) }} hari libur kerja dalam periode ini.</p>
     </div>
 
@@ -40,93 +45,76 @@
                 <span class="col-span-3">: {{ $targetUser->name }}</span>
                 <span class="font-semibold text-gray-700">Jabatan / Role</span>
                 <span class="col-span-3">: {{ $targetUser->employee?->role?->name ?? 'Tenaga Non-ASN' }}</span>
-                <span class="font-semibold text-gray-700">NIK / ID</span>
-                <span class="col-span-3">: {{ $targetUser->employee?->nik ?? '-' }}</span>
+                @if(auth()->user()->role !== 'outsourcing')
+                    <span class="font-semibold text-gray-700">NIK / ID</span>
+                    <span class="col-span-3">: {{ $targetUser->employee?->nik ?? '-' }}</span>
+                @endif
             </div>
         </div>
     @endif
 
-    @if($yearly)
-        @php
-            $attendanceByMonth = $attendances->countBy(fn ($item) => $item->date->month);
-            $activitiesByMonth = $activities->countBy(fn ($item) => $item->date->month);
-        @endphp
-        <h3 class="text-base font-bold mb-2">Ringkasan per bulan</h3>
-        <table class="w-full border-collapse border border-gray-400 text-xs mb-8">
-            <thead class="bg-gray-100 text-left">
-                <tr>
-                    <th scope="col" class="p-2">Bulan</th>
-                    <th scope="col" class="p-2">Catatan kehadiran</th>
-                    <th scope="col" class="p-2">Kegiatan Monev</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-gray-200">
-                @foreach(range(1, 12) as $summaryMonth)
-                    <tr>
-                        <td class="p-2">{{ \Carbon\Carbon::create($year, $summaryMonth, 1)->locale('id')->translatedFormat('F') }}</td>
-                        <td class="p-2">{{ $attendanceByMonth->get($summaryMonth, 0) }}</td>
-                        <td class="p-2">{{ $activitiesByMonth->get($summaryMonth, 0) }}</td>
-                    </tr>
-                @endforeach
-            </tbody>
-        </table>
-    @endif
-
-    <h3 class="text-base font-bold mb-2">Catatan kehadiran ({{ $attendances->count() }})</h3>
+    <h3 class="mb-2 text-base font-bold">Catatan kehadiran dan kegiatan Monev</h3>
     @if($statusFilter)
-        <p class="text-xs mb-2">Status kehadiran: {{ ucfirst($statusFilter) }}</p>
+        <p class="mb-2 text-xs">Status kehadiran · {{ ucfirst($statusFilter) }}</p>
     @endif
-    <table class="w-full border-collapse border border-gray-400 text-xs mb-8">
-        <thead>
-            <tr class="bg-gray-100 text-center font-bold">
-                <th class="border border-gray-400 p-2 w-8">No</th>
-                <th class="border border-gray-400 p-2 w-24">Tanggal</th>
+    <table class="mb-8 w-full border-collapse border border-gray-400 text-xs">
+        <thead class="bg-gray-100">
+            <tr>
+                <th scope="col" class="border border-gray-400 p-2">No</th>
+                <th scope="col" class="border border-gray-400 p-2">Tanggal</th>
                 @if(!$targetUser)
-                    <th class="border border-gray-400 p-2">Nama Pegawai</th>
+                    <th scope="col" class="border border-gray-400 p-2 text-left">Pegawai</th>
                 @endif
-                <th class="border border-gray-400 p-2 w-20">Masuk</th>
-                <th class="border border-gray-400 p-2 w-20">Pulang</th>
-                <th class="border border-gray-400 p-2 w-20">Status</th>
-                <th class="border border-gray-400 p-2">Catatan Monev pada absensi</th>
-                <th class="border border-gray-400 p-2">Kendala pada absensi</th>
+                <th scope="col" class="border border-gray-400 p-2">Masuk</th>
+                <th scope="col" class="border border-gray-400 p-2">Pulang</th>
+                <th scope="col" class="border border-gray-400 p-2">Status</th>
+                <th scope="col" class="w-2/5 border border-gray-400 p-2 text-left">Kegiatan Monev</th>
             </tr>
         </thead>
         <tbody>
-            @forelse($attendances as $index => $item)
-                <tr>
-                    <td class="border border-gray-400 p-2 text-center">{{ $index + 1 }}</td>
-                    <td class="border border-gray-400 p-2 text-center">
-                        {{ Carbon\Carbon::parse($item->date)->locale('id')->translatedFormat('d/m/Y') }}
-                    </td>
+            @forelse($rows as $row)
+                @php($attendance = $row['attendance'])
+                <tr class="align-top">
+                    <td class="border border-gray-400 p-2 text-center">{{ $loop->iteration }}</td>
+                    <td class="whitespace-nowrap border border-gray-400 p-2 text-center">{{ $row['date']->format('d/m/Y') }}</td>
                     @if(!$targetUser)
-                        <td class="border border-gray-400 p-2 font-medium">{{ $item->user?->name }}</td>
+                        <td class="border border-gray-400 p-2 font-medium">{{ $row['user']?->name ?? '—' }}</td>
                     @endif
-                    <td class="border border-gray-400 p-2 text-center">
-                        {{ $item->check_in_time ? Carbon\Carbon::parse($item->check_in_time)->format('H:i') : '-' }}
+                    <td class="border border-gray-400 p-2 text-center">{{ $attendance?->check_in_time ? substr($attendance->check_in_time, 0, 5) : '—' }}</td>
+                    <td class="border border-gray-400 p-2 text-center">{{ $attendance?->check_out_time ? substr($attendance->check_out_time, 0, 5) : '—' }}</td>
+                    <td class="border border-gray-400 p-2 text-center">{{ $attendance ? ucfirst($attendance->status) : '—' }}</td>
+                    <td class="border border-gray-400 p-2 [overflow-wrap:anywhere]">
+                        @if($row['activities']->isEmpty())
+                            —
+                        @else
+                            <ol class="list-decimal space-y-2 pl-4">
+                                @foreach($row['activities'] as $activity)
+                                    <li>
+                                        @if($activity->time)
+                                            <strong>{{ substr($activity->time, 0, 5) }} WIB</strong>
+                                        @endif
+                                        <div class="whitespace-pre-line">{{ $activity->activity_description }}</div>
+                                        @if($activity->obstacle && $activity->obstacle !== 'Tidak ada kendala')
+                                            <div><strong>Kendala</strong> {{ $activity->obstacle }}</div>
+                                        @endif
+                                        @if($activity->photos)
+                                            <div>{{ count($activity->photos) }} foto dokumentasi</div>
+                                        @endif
+                                    </li>
+                                @endforeach
+                            </ol>
+                        @endif
                     </td>
-                    <td class="border border-gray-400 p-2 text-center">
-                        {{ $item->check_out_time ? Carbon\Carbon::parse($item->check_out_time)->format('H:i') : '-' }}
-                    </td>
-                    <td class="border border-gray-400 p-2 text-center capitalize font-semibold">
-                        {{ $item->status }}
-                    </td>
-                    <td class="border border-gray-400 p-2">{{ $item->monev_activity ?? '-' }}</td>
-                    <td class="border border-gray-400 p-2 italic">{{ $item->monev_obstacle ?? '-' }}</td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="{{ $targetUser ? 7 : 8 }}" class="border border-gray-400 p-4 text-center text-gray-500">
-                        Tidak ada catatan kehadiran pada periode ini.
+                    <td colspan="{{ $targetUser ? 6 : 7 }}" class="border border-gray-400 p-4 text-center text-gray-500">
+                        Tidak ada data kehadiran atau Monev pada periode ini.
                     </td>
                 </tr>
             @endforelse
         </tbody>
     </table>
-
-    <section class="mb-8">
-        <h3 class="text-base font-bold mb-2">Aktivitas Monev ({{ $activities->count() }})</h3>
-        @include('attendance.monthly-activities', ['printView' => true])
-    </section>
 
     <!-- Tanda Tangan Pengesahan dengan QR Code Digital -->
     <div class="grid grid-cols-2 text-xs pt-6 gap-8">
@@ -138,7 +126,7 @@
                     {!! $qrSvg !!}
                 @endif
             </div>
-            <p class="text-[10px] text-gray-500 font-semibold mb-1">Tanda Tangan Digital Terverifikasi QR</p>
+            <p class="text-[10px] text-gray-500 font-semibold mb-1">Referensi penerbitan {{ $qrReference }}</p>
             <p class="font-bold underline text-sm">Kasubag Kepegawaian & Tata Usaha</p>
             <p class="text-gray-600">Kementerian Hukum Republik Indonesia</p>
         </div>
@@ -146,7 +134,7 @@
             <p>{{ Carbon\Carbon::now()->locale('id')->translatedFormat('d F Y') }}</p>
             <p class="font-bold">Pegawai Non-ASN Bersangkutan</p>
             <div class="h-28 flex items-end justify-center">
-                <p class="font-bold underline text-sm">( {{ $targetUser ? $targetUser->name : 'Seluruh Pegawai Terlampir' }} )</p>
+                <p class="font-bold underline text-sm">( {{ $targetUser?->name ?? ($selectedRole ? 'Pegawai Terlampir' : 'Seluruh Pegawai Terlampir') }} )</p>
             </div>
             <p class="text-gray-600">Tenaga Pendukung Non-ASN</p>
         </div>

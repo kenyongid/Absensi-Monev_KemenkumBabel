@@ -11,5 +11,5 @@
 
     @include('administration.partials.modals')
 
-    <script src="{{ asset('js/administration.js') }}" defer></script>
+    <script src="{{ asset('js/administration.js') }}?v={{ filemtime(public_path('js/administration.js')) }}" defer></script>
 </x-layouts.layout>

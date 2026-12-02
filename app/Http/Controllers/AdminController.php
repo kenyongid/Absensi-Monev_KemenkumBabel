@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Models\Employee;
 use App\Models\Role;
+use App\Models\OutsourcingCompany;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -39,13 +40,14 @@ class AdminController extends Controller
         $roleFilter = $request->input('role');
 
         // Query employees melalui relasi
-        $query = Employee::with(['user', 'role']);
+        $query = Employee::with(['user', 'role', 'outsourcingCompany']);
 
         // Filter berdasarkan search
         if (!empty($search)) {
             $query->whereHas('user', function ($q) use ($search) {
                 $q->where('name', 'LIKE', '%' . $search . '%') // Filter nama user
-                  ->orWhere('email', 'LIKE', '%' . $search . '%'); // Filter email user
+                  ->orWhere('email', 'LIKE', '%' . $search . '%')
+                  ->orWhere('username', 'LIKE', '%' . $search . '%');
             });
         }
 
@@ -82,46 +84,68 @@ class AdminController extends Controller
           "title" => "Create User",
           "active" => "admin",
           "roles" => $roles,
+          "outsourcingCompanies" => OutsourcingCompany::orderBy('name')->pluck('name'),
         ]);
     }
 
     public function store(Request $request)
     {
+        if (is_string($request->input('username'))) {
+            $request->merge(['username' => strtolower(trim($request->input('username')))]);
+        }
         try {
             $validated = $request->validate([
               'name' => 'required|string|max:255',
+              'username' => ['required', 'string', User::USERNAME_RULE, 'unique:users,username'],
               'email' => 'required|email|unique:users,email',
               'password' => 'required|min:8|confirmed',
-              'role_id' => ['required', Rule::exists('roles', 'id')->whereIn('name', Role::DIVISIONS)],
-              'system_role' => 'nullable|in:admin,supervisor,user',
+              'role_id' => ['nullable', Rule::requiredIf($request->input('system_role') !== 'outsourcing'), Rule::exists('roles', 'id')->whereIn('name', Role::DIVISIONS)],
+              'system_role' => 'nullable|in:admin,supervisor,outsourcing,user',
+              'status' => ['nullable', Rule::in(Employee::getStatuses())],
+              'outsourcing_company' => [
+                  Rule::requiredIf($request->input('status') === Employee::OUTSOURCING_STATUS || $request->input('system_role') === 'outsourcing'),
+                  'nullable', 'string', 'max:120',
+              ],
+            ], [
+              'outsourcing_company.required' => 'Perusahaan Outsourcing wajib diisi untuk pegawai atau pemantau Outsourcing.',
             ]);
 
-            $systemRole = $validated['system_role'] ?? 'user';
+            DB::transaction(function () use ($validated) {
+                $role = $validated['system_role'] ?? 'user';
+                $status = $validated['status'] ?? null;
+                $company = $role === 'outsourcing' || $status === Employee::OUTSOURCING_STATUS || !array_key_exists('status', $validated)
+                    ? ($validated['outsourcing_company'] ?? null)
+                    : null;
+                $user = User::create([
+                    'name' => $validated['name'],
+                    'username' => $validated['username'],
+                    'email' => $validated['email'],
+                    'password' => $validated['password'],
+                    'role' => $role,
+                ]);
 
-            $user = User::create([
-              'name' => $validated['name'],
-              'email' => $validated['email'],
-              'password' => $validated['password'],
-              'role' => $systemRole,
-            ]);
-
-            Employee::create([
-              'user_id' => $user->id,
-              'role_id' => $validated['role_id'],
-              'work_email' => $validated['email'],
-            ]);
+                Employee::create([
+                    'user_id' => $user->id,
+                    'role_id' => $validated['role_id'] ?? null,
+                    'work_email' => $validated['email'],
+                    'status' => $status === Employee::OUTSOURCING_STATUS ? null : $status,
+                    'outsourcing_company_id' => $this->outsourcingCompanyId($company),
+                ]);
+            });
 
             return redirect()->route('admin.index')->with('success', 'Akun SDM berhasil dibuat!');
         } catch (\Illuminate\Validation\ValidationException $e) {
-            return redirect()->back()->withInput()->withErrors($e->validator);
+            return redirect()->back()->withInput($request->except(['password', 'password_confirmation']))->withErrors($e->validator);
         } catch (\Exception $e) {
-            return redirect()->back()->withInput()->with('error', 'Gagal membuat akun SDM: ' . $e->getMessage());
+            report($e);
+            return redirect()->back()->withInput($request->except(['password', 'password_confirmation']))
+                ->with('error', 'Akun pegawai gagal dibuat.');
         }
     }
 
     public function edit($id)
     {
-        $employee = Employee::with(['user', 'role'])->findOrFail($id);
+        $employee = Employee::with(['user', 'role', 'outsourcingCompany'])->findOrFail($id);
         $roles = Role::whereIn('name', Role::DIVISIONS)->orderBy('name')->get();
         $statuses = Employee::getStatuses();
 
@@ -131,22 +155,37 @@ class AdminController extends Controller
           'employee' => $employee,
           'roles' => $roles,
           'statuses' => $statuses,
+          'outsourcingCompanies' => OutsourcingCompany::orderBy('name')->pluck('name'),
         ]);
     }
 
     public function update(Request $request, $id)
     {
         $employee = Employee::findOrFail($id);
+        if (is_string($request->input('username'))) {
+            $request->merge(['username' => strtolower(trim($request->input('username')))]);
+        }
+        $role = $request->input('system_role') ?? $employee->user?->role;
+        $needsCompany = $request->input('status') === Employee::OUTSOURCING_STATUS || $role === 'outsourcing';
 
         $validated = $request->validate([
           'name' => 'nullable|string|max:255',
-          'system_role' => 'nullable|in:admin,supervisor,user',
+          'username' => ['sometimes', 'required', 'string', User::USERNAME_RULE, Rule::unique('users')->ignore($employee->user_id)],
+          'system_role' => 'nullable|in:admin,supervisor,outsourcing,user',
           'role_id' => ['nullable', Rule::exists('roles', 'id')->whereIn('name', Role::DIVISIONS)],
           'password' => 'nullable|min:8|confirmed',
-          'work_email' => 'nullable|email|unique:employees,work_email,' . $employee->id,
+          'work_email' => [
+              'sometimes', $employee->user_id ? 'required' : 'nullable', 'email', 'max:255',
+              Rule::unique('employees', 'work_email')->ignore($employee->id),
+              Rule::unique('users', 'email')->ignore($employee->user_id),
+          ],
           'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
           'nik' => 'nullable|string|max:255|unique:employees,nik,' . $employee->id,
-          'status' => 'nullable|in:Kontrak,Freelance,Tetap,Tenaga Ahli',
+          'status' => ['nullable', Rule::in(Employee::getStatuses())],
+          'outsourcing_company' => [
+              Rule::requiredIf($needsCompany && ($request->has('outsourcing_company') || !$employee->outsourcing_company_id)),
+              'nullable', 'string', 'max:120',
+          ],
           'birth_date' => 'nullable|date',
           'phone_number' => 'nullable|string|max:15',
           'telegram_link' => 'nullable|string|max:1000',
@@ -154,6 +193,11 @@ class AdminController extends Controller
           'join_date' => 'nullable|date',
           'education' => 'nullable|string|max:255',
         ], [
+          'work_email.required' => 'Email akun wajib diisi.',
+          'outsourcing_company.required' => 'Perusahaan Outsourcing wajib diisi untuk pegawai atau pemantau Outsourcing.',
+          'username.regex' => 'Gunakan 3–40 karakter dengan huruf, angka, titik, garis bawah, atau tanda hubung.',
+          'username.unique' => 'Username sudah digunakan.',
+          'work_email.unique' => 'Email ini sudah digunakan oleh akun atau profil pegawai lain.',
           'photo.uploaded' => 'Foto gagal diunggah. Pilih file JPG, PNG, atau WebP hingga 5 MB.',
           'photo.image' => 'Pilih file foto yang valid.',
           'photo.mimes' => 'Format foto harus JPG, PNG, atau WebP.',
@@ -162,13 +206,15 @@ class AdminController extends Controller
 
         $userUpdates = array_filter([
             'name' => $validated['name'] ?? null,
+            'username' => $validated['username'] ?? null,
+            'email' => $validated['work_email'] ?? null,
             'role' => $validated['system_role'] ?? null,
             'password' => isset($validated['password']) ? Hash::make($validated['password']) : null,
         ], fn ($value) => $value !== null);
 
         $newPhoto = null;
         if ($request->hasFile('photo')) {
-            $newPhoto = $request->file('photo')->store('users-image', 'public');
+            $newPhoto = $request->file('photo')->store('users-image', 'employee-files');
             if ($newPhoto === false) {
                 throw ValidationException::withMessages(['photo' => 'Foto gagal ditulis ke penyimpanan.']);
             }
@@ -176,28 +222,48 @@ class AdminController extends Controller
         }
 
         try {
-            $previousPhoto = DB::transaction(function () use ($employee, $validated, $userUpdates) {
+            $previousPhoto = DB::transaction(function () use ($employee, $validated, $userUpdates, $role) {
+                $account = $userUpdates ? $employee->user()->lockForUpdate()->first() : null;
                 $current = Employee::lockForUpdate()->findOrFail($employee->id);
                 $previousPhoto = $current->photo;
+                if (($validated['status'] ?? null) === Employee::OUTSOURCING_STATUS) {
+                    unset($validated['status']);
+                } elseif ($role !== 'outsourcing' && array_key_exists('status', $validated)) {
+                    $validated['outsourcing_company'] = null;
+                }
+                if (array_key_exists('outsourcing_company', $validated)) {
+                    $validated['outsourcing_company_id'] = $this->outsourcingCompanyId($validated['outsourcing_company']);
+                    unset($validated['outsourcing_company']);
+                }
                 $current->update($validated);
-                if ($userUpdates) {
-                    $current->user?->update($userUpdates);
+                if ($account) {
+                    $account->fill($userUpdates);
+                    if ($account->isDirty('email')) {
+                        $account->email_verified_at = null;
+                    }
+                    $account->save();
                 }
 
                 return $previousPhoto;
             });
         } catch (\Throwable $e) {
             if ($newPhoto) {
-                Storage::disk('public')->delete($newPhoto);
+                Storage::disk('employee-files')->delete($newPhoto);
             }
             throw $e;
         }
 
         if ($newPhoto && $previousPhoto && $previousPhoto !== $newPhoto) {
-            Storage::disk('public')->delete($previousPhoto);
+            Storage::disk('employee-files')->delete($previousPhoto);
         }
 
         return redirect()->route('admin.index')->with('success', 'Data pegawai berhasil diperbarui.');
+    }
+
+    private function outsourcingCompanyId(?string $name): ?int
+    {
+        $name = preg_replace('/\s+/u', ' ', trim($name ?? ''));
+        return $name ? OutsourcingCompany::firstOrCreate(['name' => $name])->id : null;
     }
 
     public function destroy($id)
@@ -211,7 +277,8 @@ class AdminController extends Controller
 
             return response()->json(['success' => true]);
         } catch (\Exception $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Akun pegawai gagal dihapus.'], 500);
         }
     }
 }

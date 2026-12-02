@@ -1,6 +1,6 @@
 {{-- Table Data --}}
 <div class="bg-white border rounded-xl overflow-hidden shadow-sm">
-    <h2 class="p-4 text-base font-bold text-gray-800">Catatan kehadiran</h2>
+    <h2 class="p-4 text-base font-bold text-gray-800">Catatan kehadiran dan kegiatan Monev</h2>
     <div class="overflow-x-auto">
         <table class="w-full border-collapse text-left">
             <thead class="bg-gray-100 text-gray-700 text-xs uppercase font-semibold">
@@ -15,26 +15,33 @@
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-200 text-sm">
-                @forelse($attendances as $index => $att)
+                @forelse($rows as $index => $row)
+                    @php
+                        $att = $row['attendance'];
+                        $employee = $row['user'];
+                        $activities = $row['activities'];
+                    @endphp
                     <tr class="hover:bg-gray-50 transition">
-                        <td class="py-3 px-3">{{ $attendances->firstItem() + $index }}</td>
+                        <td class="py-3 px-3">{{ $rows->firstItem() + $index }}</td>
                         <td class="py-3 px-3 whitespace-nowrap font-medium text-gray-900">
-                            {{ Carbon\Carbon::parse($att->date)->locale('id')->translatedFormat('d M Y') }}
+                            {{ $row['date']->locale('id')->translatedFormat('d M Y') }}
                             <div class="text-[11px] text-gray-500">
-                                {{ Carbon\Carbon::parse($att->date)->locale('id')->translatedFormat('l') }}
+                                {{ $row['date']->translatedFormat('l') }}
                             </div>
                         </td>
                         <td class="py-3 px-3">
-                            <div class="font-semibold text-gray-800">{{ $att->user?->name ?? 'User N/A' }}</div>
-                            <div class="text-xs text-gray-500">{{ $att->user?->employee?->role?->name ?? 'Tenaga Non-ASN' }}</div>
+                            <div class="font-semibold text-gray-800">{{ $employee?->name ?? '—' }}</div>
+                            <div class="text-xs text-gray-500">{{ $employee?->employee?->role?->name ?? 'Tenaga Non-ASN' }}</div>
                         </td>
                         <td class="py-3 px-3 text-center">
-                            @if($att->check_in_time)
+                            @if($att?->check_in_time)
                                 <div class="flex items-center justify-center gap-2">
                                     @if($att->check_in_photo)
-                                        <img loading="lazy" decoding="async" src="{{ asset('storage/' . $att->check_in_photo) }}" alt="Foto Masuk"
-                                            class="size-10 rounded-full object-cover border border-emerald-400 cursor-pointer shadow-sm hover:scale-110 transition"
-                                            onclick="openPhotoModal(this.src, 'Foto Wajah Masuk - {{ $att->user?->name }}')">
+                                        <button type="button" class="rounded-full" data-recap-photo="{{ route('photo.preview', ['path' => $att->check_in_photo, 'original' => 1]) }}"
+                                            aria-label="Foto masuk {{ $employee?->name }}">
+                                            <img loading="lazy" decoding="async" src="{{ route('photo.preview', ['path' => $att->check_in_photo]) }}" alt=""
+                                                class="size-10 rounded-full border border-emerald-400 object-cover">
+                                        </button>
                                     @endif
                                     <div class="text-xs text-left">
                                         <div class="font-bold text-gray-800">{{ Carbon\Carbon::parse($att->check_in_time)->format('H:i') }} WIB</div>
@@ -48,12 +55,14 @@
                             @endif
                         </td>
                         <td class="py-3 px-3 text-center">
-                            @if($att->check_out_time)
+                            @if($att?->check_out_time)
                                 <div class="flex items-center justify-center gap-2">
                                     @if($att->check_out_photo)
-                                        <img loading="lazy" decoding="async" src="{{ asset('storage/' . $att->check_out_photo) }}" alt="Foto Pulang"
-                                            class="size-10 rounded-full object-cover border border-indigo-400 cursor-pointer shadow-sm hover:scale-110 transition"
-                                            onclick="openPhotoModal(this.src, 'Foto Wajah Pulang - {{ $att->user?->name }}')">
+                                        <button type="button" class="rounded-full" data-recap-photo="{{ route('photo.preview', ['path' => $att->check_out_photo, 'original' => 1]) }}"
+                                            aria-label="Foto pulang {{ $employee?->name }}">
+                                            <img loading="lazy" decoding="async" src="{{ route('photo.preview', ['path' => $att->check_out_photo]) }}" alt=""
+                                                class="size-10 rounded-full border border-indigo-400 object-cover">
+                                        </button>
                                     @endif
                                     <div class="text-xs text-left">
                                         <div class="font-bold text-gray-800">{{ Carbon\Carbon::parse($att->check_out_time)->format('H:i') }} WIB</div>
@@ -61,11 +70,13 @@
                                     </div>
                                 </div>
                             @else
-                                <span class="text-xs text-gray-400">Belum Pulang</span>
+                                <span class="text-xs text-gray-500">{{ $att?->check_in_time ? 'Belum pulang' : '—' }}</span>
                             @endif
                         </td>
                         <td class="py-3 px-3 text-center">
-                            @if($att->status === 'hadir')
+                            @if(!$att)
+                                <span class="text-xs text-gray-500">Tanpa catatan presensi</span>
+                            @elseif($att->status === 'hadir')
                                 <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
                                     Hadir
                                 </span>
@@ -88,13 +99,8 @@
                             @endif
                         </td>
                         <td class="py-3 px-3 text-center">
-                            @php
-                                $hasDailyMonev = isset($att->daily_monev_activities) && $att->daily_monev_activities->isNotEmpty();
-                                $hasLegacyMonev = !empty($att->monev_activity) || !empty($att->monev_obstacle);
-                                $countAct = $hasDailyMonev ? $att->daily_monev_activities->count() : ($hasLegacyMonev ? 1 : 0);
-                            @endphp
-                            @if($hasDailyMonev || $hasLegacyMonev)
-                                <button type="button" onclick="loadMonevDetail({{ $att->id }})"
+                            @if($activities->isNotEmpty())
+                                <button type="button" data-recap-monev="recap-monev-{{ $index }}"
                                     class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold rounded-xl border border-indigo-200 transition shadow-sm hover:shadow">
                                     <svg class="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -102,9 +108,12 @@
                                     </svg>
                                     <span>Lihat Monev</span>
                                     <span class="px-1.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold">
-                                        {{ $countAct }}
+                                        {{ $activities->count() }}
                                     </span>
                                 </button>
+                                <template id="recap-monev-{{ $index }}">
+                                    @include('attendance.recap.monev-detail')
+                                </template>
                             @else
                                 <span class="text-xs text-gray-400 italic">Tidak ada monev</span>
                             @endif
@@ -113,7 +122,7 @@
                 @empty
                     <tr>
                         <td colspan="7" class="py-12 text-center text-gray-500">
-                            Tidak ada data rekapan absensi pada periode yang dipilih.
+                            Tidak ada data kehadiran atau Monev pada periode yang dipilih.
                         </td>
                     </tr>
                 @endforelse
@@ -121,7 +130,9 @@
         </table>
     </div>
 
-    <div class="p-4 border-t">
-        {{ $attendances->withQueryString()->links() }}
-    </div>
+    @if($rows->hasPages())
+        <div class="p-4 border-t">
+            {{ $rows->withQueryString()->links() }}
+        </div>
+    @endif
 </div>

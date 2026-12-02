@@ -1,6 +1,6 @@
 <div class="mb-5 flex flex-wrap items-start justify-between gap-3 border-b pb-4">
     <div>
-        @if($user->role === 'admin')
+        @if($user->canMonitorAttendance())
             <h2 class="text-lg font-bold text-gray-900">Kegiatan Monev pegawai</h2>
             <p class="mt-1 text-sm text-gray-600">{{ $activityCount }} kegiatan dilaporkan hari ini.</p>
         @else
@@ -16,7 +16,7 @@
         @endif
     </div>
 
-    @if($user->role !== 'admin')
+    @if($user->canSubmitAttendance())
         @if(!$hasCheckedIn)
             <span class="text-sm text-gray-600">Absen masuk untuk mulai mengisi Monev.</span>
         @elseif(!$isBeforeClosingTime)

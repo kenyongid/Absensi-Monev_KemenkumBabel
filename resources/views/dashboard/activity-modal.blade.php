@@ -9,7 +9,7 @@
             <button type="button" onclick="closeEmployeeActivities()" class="text-gray-400 hover:text-gray-700 text-2xl font-bold w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 transition">&times;</button>
         </div>
 
-        <div id="actModalContent" class="space-y-3"></div>
+        <div id="actModalContent" data-photo-base="{{ url('photo-preview') }}" class="space-y-3"></div>
 
         <div class="mt-6 pt-3 border-t flex justify-end">
             <button type="button" onclick="closeEmployeeActivities()" class="btn-colorful px-5 py-2 bg-gradient-to-r from-gray-700 to-gray-800 hover:from-gray-800 hover:to-gray-900 rounded-xl text-xs font-bold text-white transition shadow">

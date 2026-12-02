@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ $title }} | {{ config('app.name') }}</title>
     <link rel="icon" type="image/png" href="{{ asset('kemenkum.png') }}">
-    <script src="https://cdn.tailwindcss.com"></script>
+    @vite('resources/css/app.css')
     <style>
         @media print {
             .no-print { display: none !important; }
@@ -102,7 +102,7 @@
                     {!! $qrSvg !!}
                 @endif
             </div>
-            <p class="text-[10px] text-gray-500 font-semibold mb-1">Tanda Tangan Digital Terverifikasi QR</p>
+            <p class="text-[10px] text-gray-500 font-semibold mb-1">Referensi penerbitan {{ $qrReference }}</p>
             <p class="font-bold underline text-sm">Kasubag Kepegawaian & Tata Usaha</p>
             <p class="text-gray-600">Kementerian Hukum Republik Indonesia</p>
         </div>

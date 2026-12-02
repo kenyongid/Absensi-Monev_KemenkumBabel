@@ -11,24 +11,23 @@ function closeSuratModal() {
     if (modal) modal.style.display = 'none';
 }
 
-function openRejectModal(id) {
+function openRejectModal(url) {
     const modal = document.getElementById('rejectModal');
     const form = document.getElementById('rejectForm');
-    form.action = '/administration/' + id + '/reject';
-    document.getElementById('approver_note').value = '';
-    modal.style.display = 'flex';
+    form.reset();
+    form.action = url;
+    modal.showModal();
 }
 
 function closeRejectModal() {
     const modal = document.getElementById('rejectModal');
-    if (modal) modal.style.display = 'none';
+    if (modal?.open) modal.close();
 }
 
 // Close on Escape key
 document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
         closeSuratModal();
-        closeRejectModal();
     }
 });
 
@@ -41,10 +40,8 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    const rejectEl = document.getElementById('rejectModal');
-    if (rejectEl) {
-        rejectEl.addEventListener('click', function(e) {
-            if (e.target === this) closeRejectModal();
-        });
-    }
+    const rejectDialog = document.getElementById('rejectModal');
+    rejectDialog?.addEventListener('click', event => {
+        if (event.target === rejectDialog) closeRejectModal();
+    });
 });

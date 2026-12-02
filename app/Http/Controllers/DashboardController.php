@@ -7,6 +7,7 @@ use App\Models\Attendance;
 use App\Models\Employee;
 use App\Models\MonevActivity;
 use App\Models\OfficeSetting;
+use App\Models\Role;
 use App\Models\User;
 use App\Support\WorkCalendar;
 use Carbon\Carbon;
@@ -24,37 +25,39 @@ class DashboardController extends Controller
     {
         $user = $request->user();
 
-        // Karyawan biasa Non-ASN diarahkan langsung ke halaman Absensi
-        // Role 'admin' dan 'supervisor' diperbolehkan mengakses Dashboard
-        if (!in_array($user->role, ['admin', 'supervisor'])) {
+        if (!$user->canMonitorAttendance()) {
             return redirect()->route('attendance.index');
         }
 
-        $date = Carbon::today(WorkCalendar::TIMEZONE);
+        $currentDate = Carbon::today(WorkCalendar::TIMEZONE)->toDateString();
+        $date = $this->reportDate($request);
         $today = $date->toDateString();
         $holidays = WorkCalendar::holidays($date, $date);
         $isDayOff = WorkCalendar::isDayOff(WorkCalendar::schedule($date, $holidays));
         $statsOnly = $request->expectsJson();
 
         // Ambil semua pegawai Non-ASN
-        $employees = $statsOnly ? Employee::get(['user_id']) : Employee::with(['user', 'role'])->get();
+        $visibleEmployees = User::nonAsn()->visibleTo($user)->select('id');
+        $employeeQuery = Employee::whereIn('user_id', $visibleEmployees);
+        $employees = $statsOnly ? $employeeQuery->get(['user_id']) : $employeeQuery->with(['user', 'role'])->get();
 
         // Ambil data absensi hari ini
-        $attendancesToday = Attendance::query()->when(!$statsOnly, fn ($query) => $query->with('user.employee.role'))
-            ->whereDate('date', $today)
-            ->get()
+        $attendancesToday = Attendance::where('date', $today)
+            ->whereIn('user_id', $visibleEmployees)
+            ->get($statsOnly ? ['user_id', 'status', 'check_in_time', 'check_in_status'] : ['*'])
             ->keyBy('user_id');
 
         // Ambil data izin/cuti yang disetujui dan aktif hari ini
-        $leavesToday = Administration::query()->when(!$statsOnly, fn ($query) => $query->with('user.employee.role'))
-            ->where('status', 'approved')
-            ->whereDate('start_date', '<=', $today)
-            ->whereDate('end_date', '>=', $today)
-            ->get()
+        $leavesToday = Administration::where('status', 'approved')
+            ->whereIn('user_id', $visibleEmployees)
+            ->where('start_date', '<=', $today)
+            ->where('end_date', '>=', $today)
+            ->get($statsOnly ? ['user_id', 'leave_category'] : ['*'])
             ->keyBy('user_id');
 
         // Ambil semua aktivitas monev hari ini dikelompokkan per user
-        $monevQuery = MonevActivity::whereDate('date', $today);
+        $monevQuery = MonevActivity::where('date', $today)
+            ->when($user->role === 'outsourcing', fn ($query) => $query->whereIn('user_id', $visibleEmployees));
         $allMonevActivitiesToday = $statsOnly ? collect() : $monevQuery->with('user.employee.role')
             ->orderByDesc('time')->get();
 
@@ -74,7 +77,7 @@ class DashboardController extends Controller
             $leave = $leavesToday->get($userId);
             $empActivities = $monevActivitiesToday->get($userId, collect());
 
-            if ($att && $att->check_in_time) {
+            if ($att?->check_in_time && !in_array($att->status, ['izin', 'sakit'], true)) {
                 // Pegawai Hadir / Masuk
                 $isLate = ($att->check_in_status === 'terlambat' || $att->status === 'terlambat');
                 $item = [
@@ -154,11 +157,19 @@ class DashboardController extends Controller
             return response()->json($stats)->header('Cache-Control', 'no-store');
         }
 
+        if ($user->role === 'outsourcing') {
+            $redact = fn ($item) => array_replace($item, ['reason' => '', 'attachment' => null]);
+            $listSakit = array_map($redact, $listSakit);
+            $listIzin = array_map($redact, $listIzin);
+        }
+
         return view('dashboard', [
             'title' => 'Dashboard Monitoring Aktivitas Pegawai Non-ASN',
             'active' => 'dashboard',
             'today' => $date->locale('id')->translatedFormat('l, d F Y'),
             'todayDate' => $today,
+            'currentDate' => $currentDate,
+            'roles' => Role::orderBy('name')->get(['id', 'name']),
             'dayOffLabel' => $isDayOff ? $holidays->get($today, 'Libur akhir pekan') : null,
             'office' => OfficeSetting::getActive(),
             'stats' => $stats,
@@ -177,12 +188,13 @@ class DashboardController extends Controller
      */
     public function printToday(Request $request)
     {
-        $date = Carbon::today(WorkCalendar::TIMEZONE);
+        abort_unless(in_array($request->user()->role, ['admin', 'supervisor'], true), 403);
+        $date = $this->reportDate($request);
         $today = $date->toDateString();
         $holidays = WorkCalendar::holidays($date, $date);
         $isDayOff = WorkCalendar::isDayOff(WorkCalendar::schedule($date, $holidays));
         $office = OfficeSetting::getActive();
-        $employees = Employee::with(['user', 'role'])->get();
+        $employees = Employee::nonAsn()->with(['user', 'role'])->get();
 
         $attendancesToday = Attendance::with(['user.employee.role'])
             ->whereDate('date', $today)
@@ -208,7 +220,7 @@ class DashboardController extends Controller
             $leave = $leavesToday->get($userId);
             $empActivities = $monevActivitiesToday->get($userId, collect());
 
-            if ($att && $att->check_in_time) {
+            if ($att?->check_in_time && !in_array($att->status, ['izin', 'sakit'], true)) {
                 $status = 'Hadir (' . ($att->check_in_status === 'tepat_waktu' ? 'Tepat Waktu' : 'Terlambat') . ')';
                 $keterangan = 'Masuk: ' . substr($att->check_in_time, 0, 5) . ($att->check_out_time ? ' | Pulang: ' . substr($att->check_out_time, 0, 5) : ' | Belum Pulang');
                 if ($empActivities->isNotEmpty()) {
@@ -240,22 +252,24 @@ class DashboardController extends Controller
 
         // Tanda Tangan QR Code Digital untuk Laporan Harian
         $todayText = $date->locale('id')->translatedFormat('l, d F Y');
-        $qrData = "KEMENTERIAN HUKUM RI\n" .
-                  "DOKUMEN RESMI LAPORAN AKTIVITAS HARIAN NON-ASN\n" .
-                  "TANGGAL: {$todayText}\n" .
-                  "LOKASI: " . ($office->office_name ?? 'Kantor Wilayah') . "\n" .
-                  "TOTAL PEGAWAI: " . count($recap) . " Orang\n" .
-                  "STATUS: TERVERIFIKASI SISTEM ELEKTRONIK\n" .
-                  "PENANGGUNG JAWAB: Kasubag Kepegawaian & Tata Usaha\n" .
-                  "WAKTU CETAK: " . Carbon::now()->format('d/m/Y H:i') . " WIB";
-        $qrSvg = \App\Helpers\QrCodeHelper::generateSvg($qrData, 120);
-
         return view('attendance.print_today', [
             'title' => 'Laporan Harian Aktivitas Pegawai Non-ASN',
             'todayFormatted' => $todayText,
             'office' => $office,
             'recap' => $recap,
-            'qrSvg' => $qrSvg,
+            ...\App\Support\ReportVerification::make('daily', 120),
         ]);
+    }
+
+    private function reportDate(Request $request): Carbon
+    {
+        $today = Carbon::today(WorkCalendar::TIMEZONE);
+        $validated = $request->validate([
+            'date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:1900-01-01', 'before_or_equal:' . $today->toDateString()],
+        ]);
+
+        return isset($validated['date'])
+            ? Carbon::parse($validated['date'], WorkCalendar::TIMEZONE)
+            : $today;
     }
 }

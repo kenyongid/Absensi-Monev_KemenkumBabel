@@ -68,7 +68,7 @@
                         </label>
                         @if($administration->attachment)
                             <div class="mb-2 text-xs text-blue-600">
-                                Berkas saat ini: <a href="{{ asset('storage/' . $administration->attachment) }}" target="_blank" class="underline">Lihat Lampiran</a>
+                                Berkas saat ini: <a href="{{ route('photo.preview', ['path' => $administration->attachment, 'original' => 1]) }}" target="_blank" class="underline">Lihat Lampiran</a>
                             </div>
                         @endif
                         <input type="file" name="attachment" id="attachment" accept=".pdf,.jpg,.jpeg,.png"

@@ -8,10 +8,9 @@
         @include('attendance.recap.filters')
 
         @include('attendance.recap.attendance-table')
-        @include('attendance.recap.monev-table')
     </div>
 
     @include('attendance.recap.modals')
 
-    <script src="{{ asset('js/attendance-recap.js') }}" defer></script>
+    <script src="{{ asset('js/attendance-recap.js') }}?v={{ filemtime(public_path('js/attendance-recap.js')) }}" defer></script>
 </x-layouts.layout>

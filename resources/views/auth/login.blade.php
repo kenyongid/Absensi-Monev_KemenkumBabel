@@ -14,14 +14,18 @@
 
                 <form method="POST" action="{{ route('authenticate') }}" id="login-form" data-submit-message="Sedang masuk…">
                     @csrf
+                    @if(session('status'))
+                        <p class="text-sm text-emerald-800" role="status">{{ session('status') }}</p>
+                    @endif
 
                     @if($errors->any())
                         <p class="login-error" role="alert">{{ $errors->first() }}</p>
                     @endif
 
-                    <label for="email">Alamat email</label>
-                    <input type="email" id="email" name="email" autocomplete="username"
-                        value="{{ old('email') }}" @if($errors->has('email')) aria-invalid="true" @endif required>
+                    <label for="username">Username</label>
+                    <input type="text" id="username" name="username" autocomplete="username" autocapitalize="none"
+                        spellcheck="false" maxlength="40" value="{{ old('username') }}"
+                        @if($errors->has('username')) aria-invalid="true" @endif required>
 
                     <label for="password">Kata sandi</label>
                     <div class="login-password">
@@ -39,6 +43,9 @@
                     </label>
 
                     <button type="submit" class="login-submit">Masuk</button>
+                    <a href="{{ route('password.request') }}" class="text-center text-sm font-semibold text-blue-800 underline">
+                        Lupa kata sandi?
+                    </a>
                 </form>
             </div>
         </section>

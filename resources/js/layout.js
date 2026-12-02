@@ -133,28 +133,54 @@ document.querySelectorAll('.app-content table').forEach(table => {
 });
 
 const sidebar = document.getElementById('app-sidebar');
+const sidebarDrawer = document.getElementById('app-sidebar-drawer');
 const sidebarToggle = document.querySelector('[data-sidebar-toggle]');
-if (sidebar && sidebarToggle) {
+if (sidebar && sidebarDrawer && sidebarToggle) {
     const sidebarKey = 'kemenkum.sidebar.closed';
+    const mobileSidebar = window.matchMedia('(max-width: 767px)');
 
-    const setSidebarOpen = open => {
-        sidebar.hidden = !open;
+    const setToggleState = open => {
         sidebarToggle.setAttribute('aria-expanded', String(open));
         sidebarToggle.setAttribute('aria-label', open ? 'Tutup menu navigasi' : 'Buka menu navigasi');
     };
 
-    sidebarToggle.hidden = false;
     try {
-        setSidebarOpen(sessionStorage.getItem(sidebarKey) !== 'true');
+        sidebar.hidden = sessionStorage.getItem(sidebarKey) === 'true';
     } catch {
-        setSidebarOpen(true);
+        // Desktop opens by default if session storage is unavailable.
     }
 
+    const syncSidebar = () => {
+        if (!mobileSidebar.matches && sidebarDrawer.open) sidebarDrawer.close();
+        sidebarToggle.setAttribute('aria-controls', mobileSidebar.matches ? sidebarDrawer.id : sidebar.id);
+        setToggleState(mobileSidebar.matches ? sidebarDrawer.open : !sidebar.hidden);
+    };
+
+    sidebarToggle.hidden = false;
+    syncSidebar();
+    mobileSidebar.addEventListener('change', syncSidebar);
+    sidebarDrawer.addEventListener('close', syncSidebar);
+    sidebarDrawer.addEventListener('click', event => {
+        if (event.target !== sidebarDrawer) return;
+        const rect = sidebarDrawer.getBoundingClientRect();
+        if (event.clientX > rect.right) sidebarDrawer.close();
+    });
+
     sidebarToggle.addEventListener('click', () => {
-        const open = sidebar.hidden;
-        setSidebarOpen(open);
+        if (mobileSidebar.matches) {
+            if (sidebarDrawer.open) {
+                sidebarDrawer.close();
+            } else {
+                sidebarDrawer.showModal();
+            }
+            syncSidebar();
+            return;
+        }
+
+        sidebar.hidden = !sidebar.hidden;
+        syncSidebar();
         try {
-            sessionStorage.setItem(sidebarKey, String(!open));
+            sessionStorage.setItem(sidebarKey, String(sidebar.hidden));
         } catch {
             // Sidebar can still be toggled if session storage is unavailable.
         }

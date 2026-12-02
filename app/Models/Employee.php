@@ -9,13 +9,17 @@ class Employee extends Model
 {
     use HasFactory;
 
+    public const OUTSOURCING_STATUS = 'Outsourcing';
+
     protected $fillable = [
         'user_id',
         'role_id',
+        'outsourcing_company_id',
         'work_email',
         'photo',
         'bio',
         'nik',
+        'status',
         'status_employee',
         'birth_date',
         'phone_number',
@@ -29,12 +33,17 @@ class Employee extends Model
     ];
     public static function getStatuses()
     {
-        return ['Kontrak', 'Freelance', 'Tetap', 'Tenaga Ahli'];
+        return ['Kontrak', 'Freelance', 'Tetap', 'Tenaga Ahli', self::OUTSOURCING_STATUS];
     }
 
     public function role()
     {
         return $this->belongsTo(Role::class);
+    }
+
+    public function outsourcingCompany()
+    {
+        return $this->belongsTo(OutsourcingCompany::class);
     }
 
     public function users()
@@ -45,6 +54,11 @@ class Employee extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function scopeNonAsn(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
+    {
+        return $query->whereHas('user', fn ($user) => $user->nonAsn());
     }
 
     public function projects()

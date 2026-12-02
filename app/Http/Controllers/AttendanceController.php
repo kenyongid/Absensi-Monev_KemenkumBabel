@@ -6,6 +6,7 @@ use App\Models\Attendance;
 use App\Models\Employee;
 use App\Models\MonevActivity;
 use App\Models\OfficeSetting;
+use App\Models\Role;
 use App\Models\User;
 use App\Support\SecurityShift;
 use App\Support\WorkCalendar;
@@ -43,14 +44,14 @@ class AttendanceController extends Controller
         $calendarStart = Carbon::createFromFormat('!Y-m', $month, WorkCalendar::TIMEZONE);
         $calendarEnd = $calendarStart->copy()->endOfMonth();
         $holidays = WorkCalendar::holidays($calendarStart, $calendarEnd);
-        $calendarAttendances = Attendance::where('user_id', $user->id)
+        $calendarAttendances = $user->canSubmitAttendance() ? Attendance::where('user_id', $user->id)
             ->whereBetween('date', [$calendarStart->toDateString(), $calendarEnd->toDateString()])
-            ->get()->keyBy(fn (Attendance $record) => $record->date->toDateString());
+            ->get()->keyBy(fn (Attendance $record) => $record->date->toDateString()) : collect();
 
         $attendance = Attendance::where('user_id', $user->id)
             ->whereDate('date', $today)
             ->first();
-        $isSecurity = $this->isSecurity($user);
+        $isSecurity = $user->canSubmitAttendance() && $this->isSecurity($user);
         $checkoutAttendance = $this->attendanceForCheckout($user, $now, $attendance, $isSecurity);
         $monevDate = $checkoutAttendance?->date->toDateString() ?? $today;
         $hasCheckedIn = (bool) $checkoutAttendance?->check_in_time;
@@ -60,8 +61,9 @@ class AttendanceController extends Controller
         $checkoutOpensAt = $this->checkoutOpensAt($checkoutAttendance, $now, $office);
 
         // Ambil semua entri kegiatan monev hari ini
-        if ($user->role === 'admin') {
+        if ($user->canMonitorAttendance()) {
             $todayActivities = MonevActivity::with(['user.employee.role'])
+                ->when($user->role === 'outsourcing', fn ($query) => $query->whereIn('user_id', User::visibleTo($user)->select('id')))
                 ->whereDate('date', $today)
                 ->orderBy('time', 'desc')
                 ->get();
@@ -75,7 +77,7 @@ class AttendanceController extends Controller
         $activityCount = $todayActivities->count();
         $monevClosesAt = $this->monevClosesAt($checkoutAttendance, $now);
         $isBeforeClosingTime = !$monevClosesAt || $now->copy()->startOfMinute()->lte($monevClosesAt);
-        $canSubmitMonev = ($user->role !== 'admin') && $hasCheckedIn && $isBeforeClosingTime && ($activityCount < 10);
+        $canSubmitMonev = $user->canSubmitAttendance() && $hasCheckedIn && $isBeforeClosingTime && ($activityCount < 10);
 
         // Cek pengajuan cuti pending atau yang sedang aktif hari ini untuk user
         $userPendingLeave = \App\Models\Administration::where('user_id', $user->id)
@@ -90,7 +92,7 @@ class AttendanceController extends Controller
             ->first();
 
         return view('attendance.index', [
-            'title' => 'Absensi & Monev Non-ASN',
+            'title' => $user->canMonitorAttendance() ? 'Monev dan Kalender Non-ASN' : 'Absensi & Monev Non-ASN',
             'active' => 'attendance',
             'user' => $user,
             'attendance' => $attendance,
@@ -223,7 +225,7 @@ class AttendanceController extends Controller
                 $attendance->fill($checkInData)->save();
             });
         } catch (\Throwable $error) {
-            Storage::disk('public')->delete($photoPath);
+            Storage::disk('employee-files')->delete($photoPath);
             throw $error;
         }
 
@@ -341,7 +343,7 @@ class AttendanceController extends Controller
                 throw ValidationException::withMessages(['attendance_id' => 'Anda sudah melakukan absen pulang untuk shift ini.']);
             }
         } catch (\Throwable $error) {
-            Storage::disk('public')->delete($photoPath);
+            Storage::disk('employee-files')->delete($photoPath);
             throw $error;
         }
 
@@ -482,7 +484,7 @@ class AttendanceController extends Controller
         if ($request->hasFile('activity_photos')) {
             $files = array_slice($request->file('activity_photos'), 0, 3);
             foreach ($files as $file) {
-                $path = $file->store('monev_activity_photos', 'public');
+                $path = $file->store('monev_activity_photos', 'employee-files');
                 $photoPaths[] = $path;
             }
         }
@@ -522,8 +524,8 @@ class AttendanceController extends Controller
         // Hapus foto jika ada
         if (!empty($activity->photos)) {
             foreach ($activity->photos as $p) {
-                if (Storage::disk('public')->exists($p)) {
-                    Storage::disk('public')->delete($p);
+                if (Storage::disk('employee-files')->exists($p)) {
+                    Storage::disk('employee-files')->delete($p);
                 }
             }
         }
@@ -538,32 +540,24 @@ class AttendanceController extends Controller
      */
     public function recap(Request $request)
     {
+        $viewer = $request->user();
         $period = $this->recapPeriod($request);
-        $statsQuery = $this->recapQuery(new Attendance, $period);
-        $query = (clone $statsQuery)->with('user.employee.role');
-
-        if ($period['statusFilter']) {
-            $query->where('status', $period['statusFilter']);
+        $statsQuery = $this->recapQuery(new Attendance, $period, $viewer);
+        $attendanceQuery = (clone $statsQuery)
+            ->when($period['statusFilter'], fn ($query, $status) => $query->where('status', $status));
+        $activityQuery = $this->recapQuery(new MonevActivity, $period, $viewer);
+        $days = (clone $attendanceQuery)->toBase()->select('date', 'user_id')->distinct();
+        if (!$period['statusFilter']) {
+            $days->union((clone $activityQuery)->toBase()->select('date', 'user_id'));
         }
 
-        $attendances = $query->orderByDesc('date')->orderBy('id')->paginate(15);
-        $activities = $this->recapQuery(new MonevActivity, $period)
-            ->with('user.employee.role')->orderByDesc('date')->orderByDesc('time')->orderByDesc('id')
-            ->paginate(15, ['*'], 'activity_page');
-
-        // Attach kegiatan monev harian ke setiap baris absensi
-        $userIds = $attendances->pluck('user_id')->unique();
-        $dates = $attendances->pluck('date')->map(fn($d) => Carbon::parse($d)->toDateString())->unique();
-
-        $allMonev = MonevActivity::whereIn('user_id', $userIds)
-            ->whereIn('date', $dates)
-            ->get()
-            ->groupBy(fn($m) => $m->user_id . '_' . Carbon::parse($m->date)->toDateString());
-
-        foreach ($attendances as $att) {
-            $key = $att->user_id . '_' . Carbon::parse($att->date)->toDateString();
-            $att->daily_monev_activities = $allMonev->get($key, collect());
-        }
+        $rows = DB::query()->fromSub($days, 'recap_days')->orderByDesc('date')->orderBy('user_id')->paginate(15);
+        $userIds = $rows->pluck('user_id')->unique();
+        $dates = $rows->pluck('date')->unique();
+        $attendances = $attendanceQuery->with('user.employee.role')->whereIn('user_id', $userIds)->whereIn('date', $dates)->get();
+        $activities = (clone $activityQuery)->with('user.employee.role')->whereIn('user_id', $userIds)->whereIn('date', $dates)
+            ->orderBy('time')->orderBy('id')->get();
+        $rows->setCollection($this->recapRows($rows->getCollection(), $attendances, $activities));
 
         $totalRecords = (clone $statsQuery)->count();
         $totalHadir = (clone $statsQuery)->whereIn('status', ['hadir', 'terlambat'])->count();
@@ -572,14 +566,13 @@ class AttendanceController extends Controller
         $totalIzin = (clone $statsQuery)->where('status', 'izin')->count();
         $totalSakit = (clone $statsQuery)->where('status', 'sakit')->count();
 
-        $employees = $period['canManageAll'] ? User::with('employee.role')->orderBy('name')->get() : collect();
+        $employees = $period['canManageAll'] ? User::nonAsn()->visibleTo($viewer)->with('employee.role')->orderBy('name')->get() : collect();
 
         return view('attendance.recap', [
             ...$period,
             'title' => 'Rekapan Absensi & Monev Non-ASN',
             'active' => 'attendance_recap',
-            'attendances' => $attendances,
-            'activities' => $activities,
+            'rows' => $rows,
             'employees' => $employees,
             'stats' => [
                 'total' => $totalRecords,
@@ -588,6 +581,7 @@ class AttendanceController extends Controller
                 'terlambat' => $totalTerlambat,
                 'izin' => $totalIzin,
                 'sakit' => $totalSakit,
+                'monev' => $activityQuery->count(),
             ],
         ]);
     }
@@ -597,36 +591,74 @@ class AttendanceController extends Controller
      */
     public function printRecap(Request $request)
     {
+        $viewer = $request->user();
         $period = $this->recapPeriod($request, allowYearly: true);
-        $targetUser = $period['selectedUserId'] ? User::with('employee.role')->find($period['selectedUserId']) : null;
-        $attendances = $this->recapQuery(new Attendance, $period)->with('user')
+        $roleId = $period['canManageAll']
+            ? $request->validate(['role_id' => 'nullable|integer|exists:roles,id'])['role_id'] ?? null
+            : null;
+        $selectedRole = $roleId ? Role::find($roleId) : null;
+        $employeesInRole = Employee::select('user_id')->where('role_id', $roleId);
+        $targetUser = $period['selectedUserId'] ? User::nonAsn()->visibleTo($viewer)->with('employee.role')->find($period['selectedUserId']) : null;
+        if ($viewer->role === 'outsourcing' && $period['selectedUserId']) {
+            abort_unless($targetUser, 404);
+        }
+        $attendances = $this->recapQuery(new Attendance, $period, $viewer)->with('user')
+            ->when($roleId, fn ($query) => $query->whereIn('user_id', $employeesInRole))
             ->when($period['statusFilter'], fn ($query, $status) => $query->where('status', $status))
             ->orderBy('date')->orderBy('id')->get();
-        $activities = $this->recapQuery(new MonevActivity, $period)->with('user')
+        $activities = $this->recapQuery(new MonevActivity, $period, $viewer)->with('user')
+            ->when($roleId, fn ($query) => $query->whereIn('user_id', $employeesInRole))
             ->orderBy('date')->orderBy('time')->orderBy('id')->get();
+        $key = fn ($item) => $item->user_id . '_' . $item->date->toDateString();
+        $days = $attendances->toBase();
+        if ($period['statusFilter']) {
+            $attendanceDays = $days->keyBy($key);
+            $activities = $activities->filter(fn ($item) => $attendanceDays->has($key($item)));
+        } else {
+            $days = $days->concat($activities)->unique($key);
+        }
+        $rows = $this->recapRows($days->sortBy([
+            ['date', 'asc'], ['user_id', 'asc'],
+        ])->values(), $attendances, $activities);
         $office = OfficeSetting::getActive();
-
-        // Tanda Tangan QR Code Digital untuk Rekap Absensi
-        $periodLabel = $period['monthName'];
-        $qrData = "KEMENTERIAN HUKUM RI\n" .
-                  "DOKUMEN RESMI REKAPITULASI ABSENSI PEGAWAI NON-ASN\n" .
-                  "PERIODE: {$periodLabel}\n" .
-                  "LOKASI: " . ($office->office_name ?? 'Kantor Wilayah') . "\n" .
-                  "TOTAL REKAP: " . $attendances->count() . " catatan kehadiran, " . $activities->count() . " kegiatan Monev\n" .
-                  "STATUS: TERVERIFIKASI SISTEM ELEKTRONIK\n" .
-                  "PENANGGUNG JAWAB: Kasubag Kepegawaian & Tata Usaha\n" .
-                  "WAKTU CETAK: " . Carbon::now()->format('d/m/Y H:i') . " WIB";
-        $qrSvg = \App\Helpers\QrCodeHelper::generateSvg($qrData, 120);
 
         return view('attendance.print', [
             ...$period,
             'title' => $period['yearly'] ? 'Cetak Rekap Tahunan Kehadiran & Monev' : 'Cetak Rekap Bulanan Kehadiran & Monev',
-            'attendances' => $attendances,
-            'activities' => $activities,
+            'rows' => $rows,
             'office' => $office,
             'targetUser' => $targetUser,
-            'qrSvg' => $qrSvg,
+            'selectedRole' => $selectedRole,
+            ...\App\Support\ReportVerification::make('recap', 120),
         ]);
+    }
+
+    private function recapRows(\Illuminate\Support\Collection $days, \Illuminate\Support\Collection $attendances, \Illuminate\Support\Collection $activities): \Illuminate\Support\Collection
+    {
+        $dayKey = fn ($item) => $item->user_id . '_' . Carbon::parse($item->date)->toDateString();
+        $attendanceByDay = $attendances->keyBy($dayKey);
+        $activitiesByDay = $activities->groupBy($dayKey);
+
+        return $days->map(function ($day) use ($dayKey, $attendanceByDay, $activitiesByDay) {
+            $key = $dayKey($day);
+            $attendance = $attendanceByDay->get($key);
+            $activities = $activitiesByDay->get($key, collect());
+            if ($attendance && ($attendance->monev_activity || $attendance->monev_obstacle || $attendance->activity_photos)) {
+                $activities = $activities->concat([(object) [
+                    'time' => null,
+                    'activity_description' => $attendance->monev_activity,
+                    'obstacle' => $attendance->monev_obstacle,
+                    'photos' => $attendance->activity_photos,
+                ]]);
+            }
+
+            return [
+                'date' => Carbon::parse($day->date),
+                'user' => $attendance?->user ?? $activities->first()?->user,
+                'attendance' => $attendance,
+                'activities' => $activities,
+            ];
+        });
     }
 
     private function recapPeriod(Request $request, bool $allowYearly = false): array
@@ -651,7 +683,7 @@ class AttendanceController extends Controller
             }
         }
         $user = $request->user();
-        $canManageAll = in_array($user->role, ['admin', 'supervisor'], true);
+        $canManageAll = $user->canMonitorAttendance();
 
         return [
             'month' => $month,
@@ -667,9 +699,10 @@ class AttendanceController extends Controller
         ];
     }
 
-    private function recapQuery(Attendance|MonevActivity $model, array $period): \Illuminate\Database\Eloquent\Builder
+    private function recapQuery(Attendance|MonevActivity $model, array $period, User $viewer): \Illuminate\Database\Eloquent\Builder
     {
         return $model->newQuery()
+            ->whereIn('user_id', User::nonAsn()->visibleTo($viewer)->select('id'))
             ->when($model instanceof Attendance, fn ($query) => $query->where(
                 fn ($query) => $query->where('status', '!=', 'alpha')->orWhereNotIn('date', $period['daysOff'])
             ))
@@ -778,9 +811,12 @@ class AttendanceController extends Controller
      */
     public function getMonevDetail($id)
     {
-        $attendance = Attendance::with(['user.employee.role'])->findOrFail($id);
+        $viewer = auth()->user();
+        $attendance = Attendance::with(['user.employee.role'])
+            ->when($viewer->role === 'outsourcing', fn ($query) => $query->whereIn('user_id', User::visibleTo($viewer)->select('id')))
+            ->findOrFail($id);
 
-        if (auth()->user()->role !== 'admin' && $attendance->user_id !== auth()->id()) {
+        if (!auth()->user()->canMonitorAttendance() && $attendance->user_id !== auth()->id()) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 
@@ -795,7 +831,7 @@ class AttendanceController extends Controller
                 'time' => Carbon::parse($act->time)->format('H:i'),
                 'activity_description' => $act->activity_description,
                 'obstacle' => $act->obstacle ?? 'Tidak ada kendala',
-                'photos' => collect($act->photos ?? [])->map(fn($p) => asset('storage/' . $p))->values(),
+                'photos' => collect($act->photos ?? [])->map(fn($p) => route('photo.preview', ['path' => $p, 'original' => 1]))->values(),
             ];
         });
 
@@ -805,14 +841,14 @@ class AttendanceController extends Controller
             'role' => $attendance->user->employee?->role?->name ?? 'Pegawai Non-ASN',
             'date' => Carbon::parse($attendance->date)->translatedFormat('l, d F Y'),
             'check_in_time' => $attendance->check_in_time ? Carbon::parse($attendance->check_in_time)->format('H:i') : '-',
-            'check_in_photo' => $attendance->check_in_photo ? asset('storage/' . $attendance->check_in_photo) : null,
+            'check_in_photo' => $attendance->check_in_photo ? route('photo.preview', ['path' => $attendance->check_in_photo, 'original' => 1]) : null,
             'check_in_distance' => $attendance->check_in_distance,
             'check_out_time' => $attendance->check_out_time ? Carbon::parse($attendance->check_out_time)->format('H:i') : '-',
-            'check_out_photo' => $attendance->check_out_photo ? asset('storage/' . $attendance->check_out_photo) : null,
+            'check_out_photo' => $attendance->check_out_photo ? route('photo.preview', ['path' => $attendance->check_out_photo, 'original' => 1]) : null,
             'check_out_distance' => $attendance->check_out_distance,
             'monev_activity' => $attendance->monev_activity ?? ($activities->first()?->activity_description ?? 'Belum ada uraian aktivitas.'),
             'monev_obstacle' => $attendance->monev_obstacle ?? ($activities->first()?->obstacle ?? 'Tidak ada kendala.'),
-            'activity_photos' => collect($attendance->activity_photos ?? [])->map(fn($p) => asset('storage/' . $p))->values(),
+            'activity_photos' => collect($attendance->activity_photos ?? [])->map(fn($p) => route('photo.preview', ['path' => $p, 'original' => 1]))->values(),
             'status' => $attendance->status,
             'total_activities' => $activities->count(),
             'activities' => $formattedActivities,
@@ -857,7 +893,7 @@ class AttendanceController extends Controller
         }
 
         $fileName = $folder . '/' . Str::random(30) . '.' . $extension;
-        if (!Storage::disk('public')->put($fileName, $decodedData)) {
+        if (!Storage::disk('employee-files')->put($fileName, $decodedData)) {
             throw ValidationException::withMessages(['photo' => 'Foto gagal disimpan. Coba kirim ulang.']);
         }
 

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ $title }} | {{ config('app.name') }}</title>
     <link rel="icon" type="image/png" href="{{ asset('kemenkum.png') }}">
-    <script src="https://cdn.tailwindcss.com"></script>
+    @vite('resources/css/app.css')
     <style>
         @media print {
             .no-print { display: none !important; }
@@ -137,7 +137,7 @@
                 <div class="text-[11px] text-gray-500 max-w-xs space-y-0.5">
                     <div class="font-extrabold text-gray-800 uppercase flex items-center gap-1">
                         <svg class="size-3.5 text-emerald-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" /></svg>
-                        Tanda Tangan Digital Terverifikasi
+                        Referensi penerbitan {{ $qrReference }}
                     </div>
                     <p>Pindai (scan) QR Code di atas menggunakan smartphone untuk memverifikasi keaslian surat persetujuan cuti ini.</p>
                 </div>

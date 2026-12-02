@@ -12,8 +12,13 @@ use Carbon\Carbon;
 
 class NonAsnDummySeeder extends Seeder
 {
+    public const DEMO_PASSWORD = 'password123';
+
     public function run()
     {
+        if (!app()->environment(['local', 'testing'])) {
+            return;
+        }
         // 1. Pastikan 3 Role Utama Non-ASN Tersedia
         $rolesData = [
             'Satpam' => Role::firstOrCreate(['name' => 'Satpam']),
@@ -115,7 +120,7 @@ class NonAsnDummySeeder extends Seeder
                 ['email' => $uData['email']],
                 [
                     'name' => $uData['name'],
-                    'password' => Hash::make('password123'),
+                    'password' => Hash::make(self::DEMO_PASSWORD),
                     'role' => 'user',
                 ]
             );

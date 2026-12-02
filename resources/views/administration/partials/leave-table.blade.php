@@ -1,3 +1,6 @@
+@php
+    $limited = auth()->user()->role === 'outsourcing';
+@endphp
 {{-- Tabel Rekapitulasi Izin --}}
 <div class="bg-white border rounded-xl shadow-sm overflow-hidden">
     <div class="overflow-x-auto">
@@ -6,12 +9,12 @@
                 <tr>
                     <th class="py-3.5 px-3">#</th>
                     <th class="py-3.5 px-3">Pegawai Non-ASN</th>
-                    <th class="py-3.5 px-3">Jenis Izin</th>
+                    @unless($limited)<th class="py-3.5 px-3">Jenis Izin</th>@endunless
                     <th class="py-3.5 px-3">Tanggal Mulai & Berakhir</th>
-                    <th class="py-3.5 px-3">Alasan / Uraian</th>
-                    <th class="py-3.5 px-3 text-center">Bukti Surat Sakit / Foto</th>
+                    @unless($limited)<th class="py-3.5 px-3">Alasan / Uraian</th>
+                    <th class="py-3.5 px-3 text-center">Bukti Surat Sakit / Foto</th>@endunless
                     <th class="py-3.5 px-3 text-center">Status</th>
-                    <th class="py-3.5 px-3 text-center">Aksi</th>
+                    @unless($limited)<th class="py-3.5 px-3 text-center">Aksi</th>@endunless
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-200 text-sm">
@@ -28,11 +31,13 @@
                         </td>
 
                         {{-- Jenis Izin --}}
+                        @unless($limited)
                         <td class="py-3 px-3">
                             <span class="font-semibold text-gray-800">
                                 {{ $categories[$item->leave_category] ?? ucfirst(str_replace('_', ' ', $item->leave_category)) }}
                             </span>
                         </td>
+                        @endunless
 
                         {{-- Tanggal Mulai & Berakhir --}}
                         <td class="py-3 px-3 whitespace-nowrap">
@@ -51,7 +56,7 @@
                             </div>
                         </td>
 
-                        {{-- Alasan Izin --}}
+                        @unless($limited)
                         <td class="py-3 px-3 max-w-xs">
                             <p class="text-xs text-gray-700 leading-relaxed">{{ $item->description }}</p>
                             <div class="flex items-center gap-2 mt-1 text-[11px] text-gray-400">
@@ -67,14 +72,15 @@
                                 @php
                                     $ext = strtolower(pathinfo($item->attachment, PATHINFO_EXTENSION));
                                     $isImage = in_array($ext, ['jpg', 'jpeg', 'png', 'webp']);
-                                    $fileUrl = asset('storage/' . $item->attachment);
+                                    $fileUrl = route('photo.preview', ['path' => $item->attachment, 'original' => 1]);
                                 @endphp
 
                                 @if($isImage)
                                     <div class="flex flex-col items-center gap-1">
                                         <img loading="lazy" decoding="async" src="{{ $fileUrl }}" alt="Surat Sakit"
                                             class="size-14 rounded-lg object-cover border-2 border-purple-400 shadow cursor-pointer hover:scale-105 transition"
-                                            onclick="openSuratModal('{{ $fileUrl }}', 'Bukti Surat Sakit / Keterangan Dokter - {{ $item->user?->name }}')">
+                                            data-leave-photo="{{ $fileUrl }}" data-photo-title="Bukti lampiran {{ $item->user?->name }}"
+                                            onclick="openSuratModal(this.dataset.leavePhoto, this.dataset.photoTitle)">
                                         <span class="text-[10px] text-purple-700 font-semibold">Surat Sakit</span>
                                     </div>
                                 @else
@@ -91,14 +97,14 @@
                             @endif
                         </td>
 
-                        {{-- Status Approval --}}
+                        @endunless
                         <td class="py-3 px-3 text-center whitespace-nowrap">
                             @if($item->status === 'approved')
                                 <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
                                     &check; Disetujui
                                 </span>
                             @elseif($item->status === 'rejected')
-                                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800" title="{{ $item->approver_note }}">
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800" title="{{ $limited ? '' : $item->approver_note }}">
                                     &times; Ditolak
                                 </span>
                             @else
@@ -107,23 +113,24 @@
                                 </span>
                             @endif
 
-                            @if($item->approver_note)
-                                <div class="text-[11px] text-gray-500 mt-1 italic max-w-xs truncate" title="{{ $item->approver_note }}">
+                            @if(!$limited && $item->approver_note)
+                                <div class="text-[11px] text-gray-500 mt-1 italic max-w-xs truncate" title="{{ $limited ? '' : $item->approver_note }}">
                                     "{{ $item->approver_note }}"
                                 </div>
                             @endif
                         </td>
 
                         {{-- Aksi --}}
+                        @unless($limited)
                         <td class="py-3 px-3 text-center">
                             <div class="flex items-center justify-center gap-1.5">
                                 {{-- Tombol Cetak Bukti Izin (TTD QR) jika Disetujui --}}
-                                @if($item->status === 'approved')
+                                @if(!$limited && $item->status === 'approved')
                                     <a href="{{ route('administration.print', $item->id) }}" target="_blank"
                                         class="btn-colorful px-3 py-1.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold shadow-md transition flex items-center gap-1.5 border border-transparent"
-                                        title="Cetak Bukti Cuti Resmi dengan TTD QR">
+                                        title="Cetak bukti izin dengan QR verifikasi">
                                         <svg class="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" /></svg>
-                                        <span>Bukti TTD QR</span>
+                                        <span>Cetak bukti</span>
                                     </a>
                                 @endif
 
@@ -137,35 +144,39 @@
                                         </button>
                                     </form>
 
-                                    <button type="button" onclick="openRejectModal({{ $item->id }})"
-                                        class="btn-colorful px-3 py-1.5 bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-700 hover:to-red-700 text-white rounded-xl text-xs font-bold shadow-md transition border border-transparent">
+                                    <button type="button" onclick="openRejectModal(this.dataset.rejectUrl)"
+                                        data-reject-url="{{ route('administration.reject', $item->id, false) }}" aria-haspopup="dialog"
+                                        class="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-800 hover:border-rose-300 hover:bg-rose-100">
+                                        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                                         Tolak
                                     </button>
                                 @endif
 
-                                {{-- Edit & Hapus bagi Pemilik saat masih Pending --}}
-                                @if($item->status === 'pending' && ($item->user_id === auth()->id() || in_array(auth()->user()->role, ['admin', 'supervisor'])))
+                                @if($item->status === 'pending' && ($item->user_id === auth()->id() || auth()->user()->role === 'admin'))
                                     <a href="{{ route('administration.edit', $item->id) }}" class="p-1.5 text-gray-500 hover:text-blue-600 transition" title="Edit">
                                         <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                                         </svg>
                                     </a>
+                                @endif
+
+                                @if(in_array(auth()->user()->role, ['admin', 'supervisor'], true) || (auth()->user()->role === 'user' && $item->user_id === auth()->id() && $item->status === 'pending'))
                                     <form action="{{ route('administration.destroy', $item->id) }}" method="POST" class="inline">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" onclick="return confirm('Hapus pengajuan izin ini?')" class="p-1.5 text-gray-500 hover:text-rose-600 transition" title="Hapus">
-                                            <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                            </svg>
+                                        <button type="submit" onclick="return confirm('Hapus pengajuan izin atau cuti ini secara permanen?')"
+                                            class="rounded-lg px-2 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50">
+                                            Hapus
                                         </button>
                                     </form>
                                 @endif
                             </div>
                         </td>
+                        @endunless
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="8" class="text-center py-12 text-gray-400">
+                        <td colspan="{{ $limited ? 4 : 8 }}" class="text-center py-12 text-gray-400">
                             <svg class="size-12 mx-auto text-gray-300 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                             </svg>

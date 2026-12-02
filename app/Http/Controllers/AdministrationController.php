@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Administration;
 use App\Models\Attendance;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
@@ -43,7 +44,7 @@ class AdministrationController extends Controller
         $pending = Administration::with(['user.employee.role'])
             ->where('status', 'pending')
             ->latest()
-            ->get();
+            ->get(['id', 'user_id', 'leave_category', 'start_date', 'lama_hari_cuti']);
 
         $latest = $pending->first();
         $categories = self::getCategories();
@@ -104,7 +105,7 @@ class AdministrationController extends Controller
         $today = Carbon::today()->toDateString();
 
         // ALUR PEGAWAI NON-ASN: Langsung Form Pengajuan atau Halaman Tunggu Persetujuan
-        if (!in_array($user->role, ['admin', 'supervisor'])) {
+        if (!$user->canMonitorAttendance()) {
             $pendingLeave = Administration::with(['approver'])
                 ->where('user_id', $user->id)
                 ->where('status', 'pending')
@@ -144,8 +145,10 @@ class AdministrationController extends Controller
             ]);
         }
 
-        // ALUR ADMIN & SUPERVISOR: Dashboard Pengajuan Izin, Cuti & Surat Sakit Pegawai
-        $query = Administration::with(['user.employee.role', 'approver']);
+        // Dashboard Pengajuan Izin, Cuti & Surat Sakit Pegawai
+        $baseStatsQuery = Administration::query()
+            ->when($user->role === 'outsourcing', fn ($query) => $query->whereIn('user_id', User::visibleTo($user)->select('id')));
+        $query = (clone $baseStatsQuery)->with(['user.employee.role', 'approver']);
 
         $search = trim($request->string('search')->toString());
         if ($search !== '') {
@@ -157,7 +160,7 @@ class AdministrationController extends Controller
         }
 
         // Filter berdasarkan kategori izin/cuti
-        if ($request->filled('leave_category')) {
+        if ($user->role !== 'outsourcing' && $request->filled('leave_category')) {
             $query->where('leave_category', $request->leave_category);
         }
 
@@ -169,8 +172,6 @@ class AdministrationController extends Controller
         $administrations = $query->latest()->paginate(10);
 
         // Hitung statistik untuk Dashboard Izin
-        $baseStatsQuery = Administration::query();
-
         $stats = [
             'total' => (clone $baseStatsQuery)->count(),
             'pending' => (clone $baseStatsQuery)->where('status', 'pending')->count(),
@@ -182,7 +183,7 @@ class AdministrationController extends Controller
         ];
 
         // Daftar pegawai yang sedang izin/sakit hari ini (status approved)
-        $activeLeavesToday = Administration::with(['user.employee.role'])
+        $activeLeavesToday = (clone $baseStatsQuery)->with(['user.employee.role'])
             ->where('status', 'approved')
             ->whereDate('start_date', '<=', $today)
             ->whereDate('end_date', '>=', $today)
@@ -201,8 +202,6 @@ class AdministrationController extends Controller
 
     public function store(Request $request)
     {
-        Log::info('Store Leave Request:', $request->all());
-
         $validated = $request->validate([
             'leave_category' => 'required|string',
             'start_date' => 'required|date',
@@ -226,7 +225,7 @@ class AdministrationController extends Controller
 
             $attachmentPath = null;
             if ($request->hasFile('attachment')) {
-                $attachmentPath = $request->file('attachment')->store('leave_attachments', 'public');
+                $attachmentPath = $request->file('attachment')->store('leave_attachments', 'employee-files');
             }
 
             $administration = new Administration();
@@ -251,7 +250,7 @@ class AdministrationController extends Controller
             DB::rollBack();
             Log::error('Error saving leave submission: ' . $e->getMessage());
 
-            notify()->error('Gagal mengajukan izin: ' . $e->getMessage(), 'Error');
+            notify()->error('Pengajuan izin gagal disimpan.', 'Error');
             return redirect()->back()->withInput();
         }
     }
@@ -264,6 +263,7 @@ class AdministrationController extends Controller
         if (auth()->user()->role !== 'admin' && $administration->user_id !== auth()->id()) {
             abort(403);
         }
+        abort_unless($administration->status === 'pending', 409);
 
         return view('administration.edit', [
             'administration' => $administration,
@@ -280,6 +280,7 @@ class AdministrationController extends Controller
         if (auth()->user()->role !== 'admin' && $administration->user_id !== auth()->id()) {
             abort(403);
         }
+        abort_unless($administration->status === 'pending', 409);
 
         $validated = $request->validate([
             'leave_category' => 'required|string',
@@ -292,37 +293,43 @@ class AdministrationController extends Controller
         ]);
 
         try {
-            DB::beginTransaction();
-
-            $startDate = new DateTime($validated['start_date']);
-            $endDate = new DateTime($validated['end_date']);
-            $lamaCuti = $startDate->diff($endDate)->days + 1;
-
-            if ($request->hasFile('attachment')) {
-                if ($administration->attachment && Storage::disk('public')->exists($administration->attachment)) {
-                    Storage::disk('public')->delete($administration->attachment);
+            $newAttachment = null;
+            $oldAttachment = DB::transaction(function () use ($administration, $request, $validated, &$newAttachment) {
+                $leave = $this->lockLeave($administration);
+                abort_unless($leave->status === 'pending', 409);
+                $oldAttachment = $leave->attachment;
+                if ($request->hasFile('attachment')) {
+                    $newAttachment = $request->file('attachment')->store('leave_attachments', 'employee-files');
+                    if (!$newAttachment) {
+                        throw new \RuntimeException('Could not store leave attachment');
+                    }
+                    $leave->attachment = $newAttachment;
                 }
-                $administration->attachment = $request->file('attachment')->store('leave_attachments', 'public');
+                $startDate = new DateTime($validated['start_date']);
+                $endDate = new DateTime($validated['end_date']);
+                $leave->update([
+                    ...$validated,
+                    'attachment' => $leave->attachment,
+                    'lama_hari_cuti' => $startDate->diff($endDate)->days + 1,
+                    'bring_laptop' => $request->boolean('bring_laptop'),
+                    'contacted' => $request->boolean('contacted'),
+                ]);
+                return $oldAttachment;
+            });
+            if ($newAttachment && $oldAttachment) {
+                Storage::disk('employee-files')->delete($oldAttachment);
             }
-
-            $administration->update([
-                'leave_category' => $validated['leave_category'],
-                'lama_hari_cuti' => $lamaCuti,
-                'start_date' => $validated['start_date'],
-                'end_date' => $validated['end_date'],
-                'description' => $validated['description'],
-                'bring_laptop' => $request->boolean('bring_laptop'),
-                'contacted' => $request->boolean('contacted'),
-            ]);
-
-            DB::commit();
             notify()->success('Pengajuan izin berhasil diperbarui.', 'Berhasil');
             return redirect()->route('administration.index');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            throw $e;
         } catch (\Exception $e) {
-            DB::rollBack();
+            if ($newAttachment) {
+                Storage::disk('employee-files')->delete($newAttachment);
+            }
             Log::error('Error updating leave submission: ' . $e->getMessage());
 
-            notify()->error('Gagal memperbarui izin: ' . $e->getMessage(), 'Error');
+            notify()->error('Pengajuan izin gagal diperbarui.', 'Error');
             return redirect()->back()->withInput();
         }
     }
@@ -333,17 +340,17 @@ class AdministrationController extends Controller
             abort(403, 'Hanya admin / atasan yang dapat menyetujui izin.');
         }
 
-        $administration = Administration::findOrFail($id);
-        $administration->status = 'approved';
-        $administration->approver_id = auth()->id();
-        $administration->approver_note = $request->input('approver_note', 'Disetujui oleh atasan.');
-        $administration->save();
+        DB::transaction(function () use ($request, $id) {
+            $administration = $this->lockLeave(Administration::findOrFail($id));
+            abort_unless($administration->status === 'pending', 409);
+            $administration->update([
+                'status' => 'approved',
+                'approver_id' => auth()->id(),
+                'approver_note' => $request->input('approver_note', 'Disetujui oleh atasan.'),
+            ]);
 
-        // Catat hari izin/cuti ke data kehadiran (Attendance)
-        try {
             $start = Carbon::parse($administration->start_date);
             $end = Carbon::parse($administration->end_date);
-            $statusAttendance = ($administration->leave_category === 'cuti_sakit') ? 'sakit' : 'izin';
 
             for ($date = $start->copy(); $date->lte($end); $date->addDay()) {
                 if ($date->isWeekend()) continue;
@@ -353,16 +360,12 @@ class AdministrationController extends Controller
                         'user_id' => $administration->user_id,
                         'date' => $date->toDateString(),
                     ],
-                    [
-                        'status' => $statusAttendance,
-                        'notes' => 'Izin/Cuti: ' . self::getCategories()[$administration->leave_category] ?? $administration->leave_category,
-                    ]
+                    $this->attendanceLeaveAttributes($administration),
                 );
             }
-        } catch (\Exception $e) {
-            Log::warning('Could not auto-sync attendance for leave: ' . $e->getMessage());
-        }
+        });
 
+        Log::notice('leave.approved', ['leave_id' => (int) $id, 'actor_id' => auth()->id()]);
         notify()->success('Pengajuan izin berhasil disetujui.', 'Disetujui');
         return redirect()->back();
     }
@@ -379,36 +382,97 @@ class AdministrationController extends Controller
             'approver_note.required' => 'Harap berikan alasan penolakan.',
         ]);
 
-        $administration = Administration::findOrFail($id);
-        $administration->status = 'rejected';
-        $administration->approver_id = auth()->id();
-        $administration->approver_note = $request->input('approver_note');
-        $administration->save();
+        DB::transaction(function () use ($request, $id) {
+            $leave = $this->lockLeave(Administration::findOrFail($id));
+            abort_unless($leave->status === 'pending', 409);
+            $leave->update([
+                'status' => 'rejected',
+                'approver_id' => auth()->id(),
+                'approver_note' => $request->input('approver_note'),
+            ]);
+        });
 
+        Log::notice('leave.rejected', ['leave_id' => (int) $id, 'actor_id' => auth()->id()]);
         notify()->success('Pengajuan izin telah ditolak.', 'Ditolak');
         return redirect()->back();
     }
 
     public function destroy($id)
     {
-        $administration = Administration::findOrFail($id);
+        $user = auth()->user();
+        $canReview = in_array($user->role, ['admin', 'supervisor'], true);
+        $attachment = DB::transaction(function () use ($id, $user, $canReview) {
+            $leave = Administration::findOrFail($id);
+            abort_unless($canReview || ($user->role === 'user' && $leave->user_id === $user->id), 403);
 
-        if (!in_array(auth()->user()->role, ['admin', 'supervisor']) && $administration->user_id !== auth()->id()) {
-            abort(403);
-        }
+            $leave = $this->lockLeave($leave);
+            abort_unless($canReview || $leave->status === 'pending', 403);
 
-        try {
-            if ($administration->attachment && Storage::disk('public')->exists($administration->attachment)) {
-                Storage::disk('public')->delete($administration->attachment);
+            if ($leave->status === 'approved') {
+                $this->restoreAttendanceAfterLeaveRemoval($leave);
             }
 
-            $administration->delete();
-            notify()->success('Pengajuan izin berhasil dibatalkan / dihapus.', 'Berhasil');
-            return redirect()->route('administration.index');
-        } catch (\Exception $e) {
-            Log::error('Error deleting leave submission: ' . $e->getMessage());
-            notify()->error('Gagal menghapus pengajuan izin: ' . $e->getMessage(), 'Error');
-            return redirect()->back();
+            $leave->delete();
+
+            return $leave->attachment;
+        });
+
+        if ($attachment) {
+            Storage::disk('employee-files')->delete($attachment);
+        }
+
+        Log::notice('leave.deleted', ['leave_id' => (int) $id, 'actor_id' => $user->id]);
+        notify()->success('Pengajuan izin berhasil dihapus.', 'Berhasil');
+        return redirect()->route('administration.index');
+    }
+
+    private function lockLeave(Administration $leave): Administration
+    {
+        // Serialize leave changes for the employee, including overlapping requests.
+        $leave->user()->lockForUpdate()->firstOrFail();
+
+        return Administration::lockForUpdate()->findOrFail($leave->id);
+    }
+
+    private function attendanceLeaveAttributes(Administration $leave): array
+    {
+        return [
+            'status' => $leave->leave_category === 'cuti_sakit' ? 'sakit' : 'izin',
+            'notes' => 'Izin/Cuti: ' . (self::getCategories()[$leave->leave_category] ?? $leave->leave_category),
+        ];
+    }
+
+    private function restoreAttendanceAfterLeaveRemoval(Administration $leave): void
+    {
+        $attributes = $this->attendanceLeaveAttributes($leave);
+        $attendances = Attendance::where('user_id', $leave->user_id)
+            ->whereBetween('date', [$leave->start_date, $leave->end_date])
+            ->where($attributes)
+            ->lockForUpdate()
+            ->get();
+
+        $otherLeaves = Administration::where('user_id', $leave->user_id)
+            ->whereKeyNot($leave->id)
+            ->where('status', 'approved')
+            ->where('start_date', '<=', $leave->end_date)
+            ->where('end_date', '>=', $leave->start_date)
+            ->latest('updated_at')->orderByDesc('id')
+            ->lockForUpdate()
+            ->get();
+
+        foreach ($attendances as $attendance) {
+            $date = $attendance->date->toDateString();
+            $activeLeave = $otherLeaves->first(fn (Administration $other) => $other->start_date <= $date && $other->end_date >= $date);
+            if ($activeLeave) {
+                $attendance->update($this->attendanceLeaveAttributes($activeLeave));
+            } else {
+                $attendance->update([
+                    'status' => $attendance->check_in_time
+                        ? ($attendance->check_in_status === 'terlambat' ? 'terlambat' : 'hadir')
+                        : 'alpha',
+                    'notes' => null,
+                ]);
+            }
         }
     }
 
@@ -420,41 +484,23 @@ class AdministrationController extends Controller
         $administration = Administration::with(['user.employee.role', 'approver'])->findOrFail($id);
         $user = auth()->user();
 
-        // Hanya pemilik atau atasan (admin/supervisor) yang dapat mencetak
-        if (!in_array($user->role, ['admin', 'supervisor']) && $administration->user_id !== $user->id) {
+        if ($user->role === 'outsourcing' || (!$user->canMonitorAttendance() && $administration->user_id !== $user->id)) {
             abort(403, 'Anda tidak berhak mencetak dokumen perizinan ini.');
         }
+        abort_unless($administration->status === 'approved', 409);
 
         $office = \App\Models\OfficeSetting::getActive();
         $categories = self::getCategories();
 
         // Generate data string untuk verifikasi QR Code
         $docNumber = 'CUTI/' . Carbon::parse($administration->created_at)->format('Y/m') . '/' . str_pad($administration->id, 4, '0', STR_PAD_LEFT);
-        $approverName = $administration->approver?->name ?? 'Kasubag Kepegawaian & Tata Usaha';
-        $categoryLabel = $categories[$administration->leave_category] ?? $administration->leave_category;
-
-        $qrData = "KEMENTERIAN HUKUM RI\n" .
-                  "DOKUMEN RESMI BUKTI PERSETUJUAN CUTI & IZIN NON-ASN\n" .
-                  "NO: {$docNumber}\n" .
-                  "NAMA: " . ($administration->user?->name ?? '-') . "\n" .
-                  "NIK: " . ($administration->user?->employee?->nik ?? '-') . "\n" .
-                  "JABATAN: " . ($administration->user?->employee?->role?->name ?? 'Pegawai Non-ASN') . "\n" .
-                  "JENIS: {$categoryLabel}\n" .
-                  "DURASI: {$administration->lama_hari_cuti} Hari Kerja\n" .
-                  "TANGGAL: " . Carbon::parse($administration->start_date)->translatedFormat('d M Y') . " s/d " . Carbon::parse($administration->end_date)->translatedFormat('d M Y') . "\n" .
-                  "STATUS: RESMI DISETUJUI\n" .
-                  "DIVERIFIKASI OLEH: {$approverName}\n" .
-                  "WAKTU APPROVAL: " . Carbon::parse($administration->updated_at)->format('d/m/Y H:i') . " WIB";
-
-        $qrSvg = \App\Helpers\QrCodeHelper::generateSvg($qrData, 125);
-
         return view('administration.print', [
             'title' => 'Surat Bukti Persetujuan Cuti - ' . ($administration->user?->name ?? 'Pegawai'),
             'administration' => $administration,
             'office' => $office,
             'categories' => $categories,
             'docNumber' => $docNumber,
-            'qrSvg' => $qrSvg,
+            ...\App\Support\ReportVerification::make('leave', 125),
         ]);
     }
 }

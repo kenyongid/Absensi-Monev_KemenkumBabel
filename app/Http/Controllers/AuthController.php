@@ -2,7 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
+use Database\Seeders\NonAsnDummySeeder;
+use Database\Seeders\UserSeeder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Http\Request;
 
 class AuthController extends Controller
@@ -14,28 +19,97 @@ class AuthController extends Controller
 
     public function authenticate(Request $request)
     {
+        if (is_string($request->input('username'))) {
+            $request->merge(['username' => strtolower(trim($request->input('username')))]);
+        }
         $validated = $request->validate([
-            'email' => 'required|email',
+            'username' => ['required', 'string', User::USERNAME_RULE],
             'password' => 'required|string',
             'remember' => 'sometimes|boolean',
         ]);
 
-        if (Auth::attempt([
-            'email' => $validated['email'],
+        $credentials = [
+            'username' => $validated['username'],
             'password' => $validated['password'],
-        ], $request->boolean('remember'))) {
-            $request->session()->regenerate();
-
-            if (in_array(Auth::user()->role, ['admin', 'supervisor'])) {
-                return redirect()->intended('dashboard');
+        ];
+        $request->session()->forget('staff_login');
+        if (config('auth.block_demo_passwords') && in_array($credentials['password'], [UserSeeder::DEMO_PASSWORD, NonAsnDummySeeder::DEMO_PASSWORD], true)) {
+            return back()->withErrors(['login' => 'Username atau kata sandi tidak cocok.']);
+        }
+        $account = User::where('username', $validated['username'])->whereIn('role', ['admin', 'supervisor'])->first();
+        $staff = $account?->requiresEmailOtp() ? $account : null;
+        if ($staff && Auth::validate($credentials)) {
+            $code = (string) random_int(100000, 999999);
+            try {
+                Mail::raw("Kode masuk SAPA Anda: $code. Kode berlaku 5 menit.", function ($message) use ($staff) {
+                    $message->to($staff->email)->subject('Kode masuk SAPA');
+                });
+            } catch (\Throwable $exception) {
+                report($exception);
+                return back()->withErrors(['login' => 'Kode masuk gagal dikirim. Hubungi administrator.']);
             }
 
-            return redirect()->intended(route('attendance.index'));
+            $request->session()->regenerate();
+            $request->session()->put('staff_login', [
+                'user_id' => $staff->id,
+                'email' => $staff->email,
+                'password_version' => hash('sha256', $staff->password),
+                'code' => Hash::make($code),
+                'expires' => now()->addMinutes(5)->timestamp,
+                'attempts' => 0,
+            ]);
+            return redirect()->route('login.verify');
+        }
+
+        if (!$staff && Auth::attempt($credentials, $request->boolean('remember'))) {
+            return $this->finishLogin($request);
         }
 
         return back()->withErrors([
-            'login' => 'Email atau kata sandi tidak cocok.',
-        ])->withInput($request->only('email', 'remember'));
+            'login' => 'Username atau kata sandi tidak cocok.',
+        ])->withInput($request->only('username', 'remember'));
+    }
+
+    public function showVerification(Request $request)
+    {
+        if (!$request->session()->has('staff_login')) {
+            return redirect()->route('login');
+        }
+
+        return view('auth.verify', ['title' => 'Verifikasi masuk']);
+    }
+
+    public function verify(Request $request)
+    {
+        $challenge = $request->session()->get('staff_login');
+        if (!$challenge || $challenge['expires'] <= now()->timestamp || $challenge['attempts'] >= 5) {
+            $request->session()->forget('staff_login');
+            return redirect()->route('login')->withErrors(['login' => 'Kode kedaluwarsa. Silakan masuk lagi.']);
+        }
+
+        $input = $request->validate(['code' => 'required|digits:6']);
+        $request->session()->increment('staff_login.attempts');
+        if (!Hash::check((string) $input['code'], $challenge['code'])) {
+            return back()->withErrors(['code' => 'Kode verifikasi tidak cocok.']);
+        }
+
+        $request->session()->forget('staff_login');
+        $staff = User::whereKey($challenge['user_id'])->whereIn('role', ['admin', 'supervisor'])->first();
+        if (!$staff || ($challenge['email'] ?? null) !== $staff->email
+            || !hash_equals($challenge['password_version'], hash('sha256', $staff->password))) {
+            return redirect()->route('login');
+        }
+
+        Auth::login($staff);
+        $request->session()->put('email_otp_verified', $staff->emailOtpSessionKey());
+        return $this->finishLogin($request);
+    }
+
+    private function finishLogin(Request $request)
+    {
+        $request->session()->regenerate();
+        $destination = Auth::user()->canMonitorAttendance() ? 'dashboard' : 'attendance.index';
+        return redirect()->intended(route($destination));
     }
 
     public function logout(Request $request)

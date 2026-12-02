@@ -6,27 +6,13 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class UserController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index() {}
-
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create() {}
-
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request) {}
-
     /**
      * Show the form for editing the specified resource.
      */
@@ -40,20 +26,19 @@ class UserController extends Controller
         ]);
     }
 
-    public function edit($id) {}
 
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, ?string $user = null)
+    public function update(Request $request)
     {
         $account = $request->user();
         $employee = $account->employee;
-        if ($user !== null) {
-            abort_unless($employee && (string) $employee->getKey() === $user, 404);
-        }
 
         $validated = $request->validate([
+            'role' => 'prohibited',
+            'system_role' => 'prohibited',
+            'role_id' => 'prohibited',
             'name' => 'sometimes|required|string|max:255',
             'work_email' => ['nullable', 'email', 'max:255', Rule::unique('employees')->ignore($employee?->id)],
             'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
@@ -73,7 +58,7 @@ class UserController extends Controller
         $profile = Arr::except($validated, ['name', 'photo']);
         $newPhoto = null;
         if ($request->hasFile('photo')) {
-            $newPhoto = $request->file('photo')->store('users-image', 'public');
+            $newPhoto = $request->file('photo')->store('users-image', 'employee-files');
             if ($newPhoto === false) {
                 throw ValidationException::withMessages(['photo' => 'Foto gagal ditulis ke penyimpanan.']);
             }
@@ -99,20 +84,47 @@ class UserController extends Controller
             });
         } catch (\Throwable $exception) {
             if ($newPhoto) {
-                Storage::disk('public')->delete($newPhoto);
+                Storage::disk('employee-files')->delete($newPhoto);
             }
             throw $exception;
         }
 
         if ($newPhoto && $previousPhoto) {
-            Storage::disk('public')->delete($previousPhoto);
+            Storage::disk('employee-files')->delete($previousPhoto);
         }
 
         return redirect()->route('users.profile')->with('profile_saved', 'Profil berhasil disimpan.');
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy($id) {}
+    public function updatePassword(Request $request)
+    {
+        $validated = $request->validateWithBag('passwordUpdate', [
+            'current_password' => 'required|string',
+            'password' => 'required|string|min:8|max:72|confirmed',
+            'role' => 'prohibited',
+            'system_role' => 'prohibited',
+            'role_id' => 'prohibited',
+        ], [
+            'current_password.required' => 'Masukkan kata sandi saat ini.',
+            'password.required' => 'Masukkan kata sandi baru.',
+            'password.min' => 'Kata sandi baru minimal 8 karakter.',
+            'password.max' => 'Kata sandi baru maksimal 72 karakter.',
+            'password.confirmed' => 'Konfirmasi kata sandi baru harus sama.',
+        ]);
+
+        DB::transaction(function () use ($request, $validated) {
+            $account = User::lockForUpdate()->findOrFail($request->user()->id);
+            if (!Hash::check($validated['current_password'], $account->password)) {
+                throw ValidationException::withMessages([
+                    'current_password' => 'Kata sandi saat ini salah.',
+                ])->errorBag('passwordUpdate');
+            }
+
+            $account->update(['password' => $validated['password']]);
+        });
+
+        $request->session()->forget('password_hash_web');
+        return redirect()->route('users.profile')->with('password_saved', 'Kata sandi berhasil diganti.');
+    }
+
 }

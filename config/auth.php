@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'staff_email_verification' => env('AUTH_STAFF_EMAIL_VERIFICATION', env('APP_ENV') === 'production'),
+    'block_demo_passwords' => env('AUTH_BLOCK_DEMO_PASSWORDS', true),
 
     /*
     |--------------------------------------------------------------------------

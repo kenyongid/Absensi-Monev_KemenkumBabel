@@ -10,6 +10,9 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (!app()->environment(['local', 'testing'])) {
+            return;
+        }
         $seeder = new NonAsnDummySeeder();
         $seeder->run();
     }

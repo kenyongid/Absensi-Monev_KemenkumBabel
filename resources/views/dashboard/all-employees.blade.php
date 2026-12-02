@@ -13,7 +13,7 @@
                     <tr>
                         <th class="py-3 px-4">Pegawai</th>
                         <th class="py-3 px-4">Role / Jabatan</th>
-                        <th class="py-3 px-4 text-center">Status Hari Ini</th>
+                        <th class="py-3 px-4 text-center">Status Kehadiran</th>
                         <th class="py-3 px-4 text-center">Jam Masuk</th>
                         <th class="py-3 px-4 text-center">Jam Pulang</th>
                         <th class="py-3 px-4 text-center">Foto / Bukti</th>
@@ -61,9 +61,9 @@
                             </td>
                             <td class="py-3.5 px-4 text-center">
                                 @if($item['attendance']->check_in_photo)
-                                    <img loading="lazy" decoding="async" src="{{ asset('storage/' . $item['attendance']->check_in_photo) }}"
+                                    <img loading="lazy" decoding="async" src="{{ route('photo.preview', ['path' => $item['attendance']->check_in_photo]) }}"
                                         class="size-10 mx-auto rounded-full object-cover border-2 {{ $isTelat ? 'border-amber-500' : 'border-emerald-500' }} cursor-pointer shadow hover:scale-110 transition"
-                                        onclick="showDashboardPhoto('{{ asset('storage/' . $item['attendance']->check_in_photo) }}', 'Foto Masuk: {{ $item['employee']->user->name }}')">
+                                        data-dashboard-photo="{{ route('photo.preview', ['path' => $item['attendance']->check_in_photo, 'original' => 1]) }}" data-photo-title="Foto Masuk: {{ $item['employee']->user->name }}">
                                 @else
                                     <span class="text-xs text-gray-400">-</span>
                                 @endif
@@ -74,7 +74,7 @@
                                         <span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 font-bold text-[11px]">
                                             {{ $item['monev_activities']->count() }} Kegiatan
                                         </span>
-                                        <button type="button" onclick='showEmployeeActivities(@json($item['employee']->user->name), @json($item['monev_activities']))'
+                                        <button type="button" data-employee="{{ $item['employee']->user->name }}" data-dashboard-activities="{{ $item['monev_activities']->toJson() }}"
                                             class="btn-colorful px-2.5 py-1 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white rounded-lg text-[11px] font-bold transition shadow-sm border border-transparent">
                                             Lihat
                                         </button>
@@ -110,7 +110,7 @@
                             </td>
                             <td class="py-3.5 px-4 text-center">
                                 @if($item['attachment'])
-                                    <button type="button" onclick="showDashboardPhoto('{{ asset('storage/' . $item['attachment']) }}', 'Surat Sakit: {{ $item['employee']->user->name }}')"
+                                    <button type="button" data-dashboard-photo="{{ route('photo.preview', ['path' => $item['attachment'], 'original' => 1]) }}" data-photo-title="Surat Sakit: {{ $item['employee']->user->name }}"
                                         class="btn-colorful px-2.5 py-1 bg-pink-600 hover:bg-pink-700 text-white text-[11px] font-bold rounded-lg shadow-sm transition">
                                         Lihat Surat
                                     </button>
@@ -141,7 +141,7 @@
                             </td>
                             <td class="py-3.5 px-4 text-center">
                                 @if($item['attachment'])
-                                    <button type="button" onclick="showDashboardPhoto('{{ asset('storage/' . $item['attachment']) }}', 'Lampiran Izin: {{ $item['employee']->user->name }}')"
+                                    <button type="button" data-dashboard-photo="{{ route('photo.preview', ['path' => $item['attachment'], 'original' => 1]) }}" data-photo-title="Lampiran Izin: {{ $item['employee']->user->name }}"
                                         class="btn-colorful px-2.5 py-1 bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-bold rounded-lg shadow-sm transition">
                                         Lihat Bukti
                                     </button>
@@ -168,7 +168,7 @@
                                 </span>
                             </td>
                             <td colspan="2" class="py-3.5 px-4 text-center text-xs text-rose-600 italic">
-                                Belum melakukan presensi hari ini
+                                Belum melakukan presensi pada tanggal ini
                             </td>
                             <td class="py-3.5 px-4 text-center">
                                 @if($item['employee']->phone_number)

@@ -4,5 +4,5 @@
     'Terlambat' => $stats['terlambat'],
     'Izin atau cuti' => $stats['izin'],
     'Sakit' => $stats['sakit'],
-    'Kegiatan Monev' => $activities->total(),
+    'Kegiatan Monev' => $stats['monev'],
 ]" />

@@ -17,14 +17,18 @@
             $user = auth()->user();
             $canReviewLeaves = in_array($user->role, ['admin', 'supervisor'], true);
             $profilePhoto = $user->employee?->photo
-                ? asset('storage/' . $user->employee->photo)
+                ? route('photo.preview', ['path' => $user->employee->photo])
                 : asset('blank_profile.png');
         @endphp
 
         <div class="app-account">
             <div class="app-account-name">
                 <strong>{{ $user->name }}</strong>
-                <span>{{ $user->employee?->role?->name ?? 'Divisi belum ditetapkan' }}</span>
+                @if($user->role === 'outsourcing')
+                    <span>{{ $user->employee?->outsourcingCompany?->name ?? 'Outsourcing' }}</span>
+                @else
+                    <span>{{ $user->employee?->role?->name ?? 'Divisi belum ditetapkan' }}</span>
+                @endif
             </div>
 
             <details class="app-notifications" data-notifications
@@ -44,9 +48,11 @@
                 </div>
             </details>
 
-            <a class="header-avatar" href="{{ route('users.profile') }}" aria-label="Edit profil">
-                <img src="{{ $profilePhoto }}" alt="" width="40" height="40">
-            </a>
+            @if($user->role !== 'outsourcing')
+                <a class="header-avatar" href="{{ route('users.profile') }}" aria-label="Edit profil">
+                    <img src="{{ $profilePhoto }}" alt="" width="40" height="40">
+                </a>
+            @endif
 
             <form method="POST" action="{{ route('logout') }}" id="logout-form">
                 @csrf

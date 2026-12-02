@@ -3,7 +3,10 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 id="pengumuman-libur-title" class="text-lg font-bold text-blue-900">Pengumuman Hari Libur</h2>
             @if($user->role === 'admin')
-                <a href="#kelola-hari-libur" class="text-sm font-semibold text-blue-800 underline">Kelola Hari Libur</a>
+                <a href="#kelola-hari-libur" class="app-action app-action-secondary gap-2">
+                    <i class="fa-solid fa-calendar-days" aria-hidden="true"></i>
+                    Atur libur
+                </a>
             @endif
         </div>
         <ul class="mt-3 space-y-2 text-sm text-gray-800">

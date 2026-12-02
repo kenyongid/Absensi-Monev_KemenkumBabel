@@ -3,11 +3,12 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
+use App\Models\User;
 
 class UserSeeder extends Seeder
 {
+    public const DEMO_PASSWORD = 'admin';
+
     /**
      * Run the database seeds.
      *
@@ -15,16 +16,17 @@ class UserSeeder extends Seeder
      */
     public function run()
     {
+        if (!app()->environment(['local', 'testing'])) {
+            return;
+        }
         // Menambahkan contoh data untuk users
-        DB::table('users')->insert([
+        User::firstOrCreate(
+            ['email' => 'admin@example.com'],
             [
                 'name' => 'Admin',
-                'email' => 'admin@example.com',
                 'role'  => 'admin',
-                'password' => Hash::make('admin'),
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]
-        ]);
+                'password' => self::DEMO_PASSWORD,
+            ],
+        );
     }
 }

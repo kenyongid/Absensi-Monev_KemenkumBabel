@@ -9,7 +9,7 @@
                     <span class="p-1 rounded bg-pink-500 text-white">
                         <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
                     </span>
-                    Daftar Pegawai yang Sakit Hari Ini (Surat Keterangan Dokter)
+                    Daftar Pegawai yang Sakit (Surat Keterangan Dokter)
                 </h3>
                 <p class="text-xs text-pink-700 mt-0.5">Pegawai yang mengajukan izin sakit disertai lampiran surat dokter yang telah diverifikasi.</p>
             </div>
@@ -41,7 +41,7 @@
                             <td class="py-3.5 px-4 text-xs text-gray-700 max-w-sm">{{ $item['reason'] }}</td>
                             <td class="py-3.5 px-4 text-center">
                                 @if($item['attachment'])
-                                    <button type="button" onclick="showDashboardPhoto('{{ asset('storage/' . $item['attachment']) }}', 'Surat Sakit Dokter: {{ $item['employee']->user->name }}')"
+                                    <button type="button" data-dashboard-photo="{{ route('photo.preview', ['path' => $item['attachment'], 'original' => 1]) }}" data-photo-title="Surat Sakit Dokter: {{ $item['employee']->user->name }}"
                                         class="btn-colorful px-3 py-1.5 bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-700 hover:to-rose-700 text-white rounded-xl text-xs font-bold transition shadow-sm border border-transparent">
                                         Lihat Surat Dokter
                                     </button>
@@ -52,7 +52,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="py-8 text-center text-gray-400 text-xs">Alhamdulillah, tidak ada pegawai yang sedang sakit hari ini.</td>
+                            <td colspan="5" class="py-8 text-center text-gray-400 text-xs">Alhamdulillah, tidak ada pegawai yang sedang sakit pada tanggal ini.</td>
                         </tr>
                     @endforelse
                 </tbody>

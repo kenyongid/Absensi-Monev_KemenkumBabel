@@ -43,6 +43,7 @@
                         <th class="w-[10%] px-4 py-2 primary-gray text-left font-medium text-sm">Nama</th>
                         <th class="w-[8%] px-4 py-2 primary-gray text-left font-medium text-sm">Divisi</th>
                         <th class="w-[3%] px-2 py-2 primary-gray text-left font-medium text-sm">Role</th>
+                        <th class="px-4 py-2 primary-gray text-left font-medium text-sm">Status Pegawai</th>
                         <th class="w-[8%] px-4 py-2 primary-gray text-left font-medium text-sm">Email</th>
                         <th class="w-44 px-4 py-2 primary-gray text-center font-medium text-sm">Tindakan</th>
                     </tr>
@@ -56,10 +57,13 @@
                             </td>
                             <td class="px-4 py-2.5 text-sm">
                                 <a href="{{ route('admin.edit', $employee->id) }}" class="font-bold text-gray-900 hover:text-blue-600 transition flex items-center gap-1.5" title="Klik untuk edit data">
-                                    <img src="{{ $employee->photo ? asset('storage/' . $employee->photo) : asset('blank_profile.png') }}"
+                                    <img loading="lazy" decoding="async" src="{{ $employee->photo ? route('photo.preview', ['path' => $employee->photo]) : asset('blank_profile.png') }}"
                                         alt="" width="32" height="32" loading="lazy" class="w-8 h-8 rounded-full object-cover">
                                     {{ $employee->user->name ?? 'Tanpa nama' }}
                                 </a>
+                                @if($employee->user?->username)
+                                    <p class="mt-1 text-xs text-slate-600">{{ $employee->user->username }}</p>
+                                @endif
                             </td>
                             <td class="px-2 py-2.5 text-sm">
                                 <span class="px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-gray-100 text-gray-700">
@@ -73,12 +77,27 @@
                                     </span>
                                 @elseif($employee->user?->role === 'supervisor')
                                     <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-purple-100 text-purple-800">
-                                        Koordinator
+                                        Kabag / Supervisor
+                                    </span>
+                                @elseif($employee->user?->role === 'outsourcing')
+                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-800">
+                                        Outsourcing
                                     </span>
                                 @else
                                     <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
                                         Pegawai
                                     </span>
+                                @endif
+                            </td>
+                            <td class="px-4 py-2.5 text-sm text-gray-700">
+                                @if($employee->outsourcingCompany)
+                                    <span class="font-semibold">Outsourcing</span>
+                                    <span class="block text-xs text-slate-600">{{ $employee->outsourcingCompany->name }}</span>
+                                    @if($employee->status)
+                                        <span class="block text-xs text-slate-600">{{ $employee->status }}</span>
+                                    @endif
+                                @else
+                                    {{ $employee->status ?? 'Belum ditetapkan' }}
                                 @endif
                             </td>
                             <td class="px-4 py-2.5 text-sm text-gray-600">
@@ -93,7 +112,7 @@
                                         <svg class="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
                                         Rubah
                                     </a>
-                                    <button type="button" onclick="event.stopPropagation(); confirmDeleteDirect({{ $employee->id }}, '{{ addslashes($employee->user?->name ?? 'Pegawai') }}')"
+                                    <button type="button" data-employee-id="{{ $employee->id }}" data-employee-name="{{ $employee->user?->name }}" onclick="event.stopPropagation(); confirmDeleteDirect(this.dataset.employeeId, this.dataset.employeeName)"
                                         style="background-color: #e11d48; color: #ffffff !important; border: 1px solid #f43f5e;"
                                         class="btn-colorful px-3.5 py-1.5 text-white rounded-xl text-xs font-bold shadow-sm transition flex items-center gap-1 hover:opacity-95 active:shadow-inner cursor-pointer"
                                         title="Hapus akun pegawai ini">
@@ -120,15 +139,8 @@
     function confirmDeleteDirect(employeeId, employeeName) {
         if (typeof Swal !== 'undefined') {
             Swal.fire({
-                title: '<span style="color: #991b1b; font-weight: 800;">Hapus Akun SDM?</span>',
-                html: `
-                    <div style="text-align: left; font-size: 13px; color: #374151; line-height: 1.6;">
-                        <p>Apakah Anda yakin ingin menghapus akun: <b style="color: #1e3a8a;">${employeeName}</b>?</p>
-                        <div style="background: #fff1f2; border: 1px solid #fecdd3; padding: 10px 14px; border-radius: 12px; margin-top: 10px; color: #9f1239; font-size: 12px;">
-                            <b>Peringatan:</b> Akun pengguna dan seluruh data absensinya akan dihapus permanen dari sistem.
-                        </div>
-                    </div>
-                `,
+                title: 'Hapus akun pegawai?',
+                text: `Akun ${employeeName} dan data yang terkait akan dihapus permanen.`,
                 icon: 'warning',
                 showCancelButton: true,
                 confirmButtonText: 'Ya, Hapus Sekarang!',

@@ -1,7 +1,8 @@
 <div class="dashboard-overview">
-    <section aria-labelledby="attendance-summary-title" data-attendance-summary data-url="{{ route('dashboard') }}">
-        <h2 id="attendance-summary-title" class="text-lg font-bold text-gray-900">Kehadiran hari ini</h2>
-        <p class="mt-1 text-sm text-gray-600" data-attendance-status>Pembaruan otomatis setiap 30 detik</p>
+    <section class="dashboard-overview-card" aria-labelledby="attendance-summary-title"
+        @if($todayDate === $currentDate) data-attendance-summary data-url="{{ route('dashboard', ['date' => $todayDate]) }}" @endif>
+        <h2 id="attendance-summary-title" class="text-lg font-bold text-gray-900">{{ $todayDate === $currentDate ? 'Kehadiran hari ini' : 'Kehadiran harian' }}</h2>
+        <p class="mt-1 text-sm text-gray-600" data-attendance-status>{{ $todayDate === $currentDate ? 'Pembaruan otomatis setiap 30 detik' : $today }}</p>
         <dl class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
             @foreach([
                 'total_karyawan' => 'Total pegawai',
@@ -21,8 +22,8 @@
     </section>
 
     <form method="GET" action="{{ route('attendance.print') }}" target="_blank" rel="noopener"
-        class="dashboard-print-form bg-white border border-blue-200 rounded-xl p-5">
-        <h2 class="font-bold text-gray-900">Cetak rekap kehadiran &amp; Monev</h2>
+        class="dashboard-overview-card dashboard-print-form">
+        <h2 class="text-lg font-bold text-gray-900">Cetak rekap kehadiran &amp; Monev</h2>
         <div>
             <label for="dashboard-print-month">Periode</label>
             <select id="dashboard-print-month" name="month">
@@ -38,6 +39,15 @@
             <label for="dashboard-print-year">Tahun</label>
             <input id="dashboard-print-year" type="number" name="year" min="1900" max="9998"
                 value="{{ substr($todayDate, 0, 4) }}" required>
+        </div>
+        <div class="dashboard-print-role">
+            <label for="dashboard-print-role">Jabatan</label>
+            <select id="dashboard-print-role" name="role_id">
+                <option value="">Semua jabatan</option>
+                @foreach($roles as $role)
+                    <option value="{{ $role->id }}">{{ $role->name }}</option>
+                @endforeach
+            </select>
         </div>
         <button type="submit" class="app-action">Buka laporan cetak</button>
     </form>

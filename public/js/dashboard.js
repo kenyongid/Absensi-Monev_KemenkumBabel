@@ -40,55 +40,56 @@ function closeDashboardPhoto() {
 }
 
 function showEmployeeActivities(name, activities) {
-    document.getElementById('actModalEmployeeName').innerText = "Kegiatan Monev: " + name;
-    document.getElementById('actModalCount').innerText = "Total: " + activities.length + " dari maksimal 10 kegiatan tercatat hari ini";
-
+    document.getElementById('actModalEmployeeName').textContent = 'Kegiatan Monev: ' + name;
+    document.getElementById('actModalCount').textContent = activities.length + ' kegiatan tercatat';
     const container = document.getElementById('actModalContent');
-    container.innerHTML = '';
-
-    if (!activities || activities.length === 0) {
-        container.innerHTML = '<div class="text-center py-8 text-gray-400 text-xs">Pegawai belum mencatat kegiatan pekerjaan hari ini.</div>';
-    } else {
-        activities.forEach((act, idx) => {
-            let photosHtml = '';
-            if (act.photos && act.photos.length > 0) {
-                photosHtml = `
-                    <div class="pt-2">
-                        <span class="font-semibold text-gray-600 text-xs block mb-1">Bukti Foto (${act.photos.length} Foto):</span>
-                        <div class="flex flex-wrap gap-2">
-                            ${act.photos.map(p => `
-                                <img src="/storage/${p}" class="size-16 rounded-lg object-cover border-2 border-indigo-200 cursor-pointer hover:opacity-90 shadow-sm"
-                                     onclick="showDashboardPhoto('/storage/${p}', 'Bukti Foto Kegiatan #${idx + 1}')">
-                            `).join('')}
-                        </div>
-                    </div>
-                `;
-            }
-
-            const card = document.createElement('div');
-            card.className = "bg-gray-50 rounded-xl p-3.5 border border-gray-200 text-xs space-y-1.5";
-            card.innerHTML = `
-                <div class="flex items-center justify-between pb-1 border-b border-gray-200">
-                    <span class="font-bold px-2.5 py-0.5 rounded-lg bg-indigo-600 text-white">Kegiatan #${idx + 1}</span>
-                    <span class="text-indigo-900 font-bold">Jam ${act.time ? act.time.substring(0, 5) : '-'} WIB</span>
-                </div>
-                <div class="text-gray-800">
-                    <span class="font-bold text-gray-700">Uraian Tugas:</span>
-                    <p class="mt-0.5 leading-relaxed bg-white p-2 rounded-lg border border-gray-200">${act.activity_description}</p>
-                </div>
-                ${act.obstacle && act.obstacle !== 'Tidak ada kendala' ? `
-                    <div class="text-amber-900 bg-amber-50/70 p-2 rounded-lg border border-amber-200">
-                        <span class="font-bold">Kendala:</span> ${act.obstacle}
-                    </div>
-                ` : ''}
-                ${photosHtml}
-            `;
-            container.appendChild(card);
-        });
+    container.replaceChildren();
+    const photoBase = container.dataset.photoBase;
+    for (const [index, activity] of activities.entries()) {
+        const card = document.createElement('article');
+        card.className = 'space-y-2 rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm';
+        const title = document.createElement('h4');
+        title.className = 'font-bold text-indigo-900';
+        title.textContent = 'Kegiatan ' + (index + 1) + ' · ' + (activity.time?.slice(0, 5) ?? '—') + ' WIB';
+        const description = document.createElement('p');
+        description.className = 'whitespace-pre-line';
+        description.textContent = activity.activity_description;
+        card.append(title, description);
+        if (activity.obstacle && activity.obstacle !== 'Tidak ada kendala') {
+            const obstacle = document.createElement('p');
+            obstacle.className = 'whitespace-pre-line text-amber-900';
+            obstacle.textContent = 'Kendala: ' + activity.obstacle;
+            card.append(obstacle);
+        }
+        const photos = document.createElement('div');
+        photos.className = 'flex flex-wrap gap-2';
+        for (const path of activity.photos ?? []) {
+            const url = photoBase + '/' + path.split('/').map(encodeURIComponent).join('/');
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.dataset.dashboardPhoto = url + '?original=1';
+            button.dataset.photoTitle = 'Bukti foto kegiatan ' + (index + 1);
+            button.setAttribute('aria-label', button.dataset.photoTitle);
+            const image = document.createElement('img');
+            image.src = url;
+            image.alt = '';
+            image.loading = 'lazy';
+            image.className = 'size-16 rounded-lg object-cover';
+            button.append(image);
+            photos.append(button);
+        }
+        card.append(photos);
+        container.append(card);
     }
-
     document.getElementById('employeeActivitiesModal').style.display = 'flex';
 }
+
+document.addEventListener('click', event => {
+    const photo = event.target.closest('[data-dashboard-photo]');
+    if (photo) showDashboardPhoto(photo.dataset.dashboardPhoto, photo.dataset.photoTitle);
+    const activity = event.target.closest('[data-dashboard-activities]');
+    if (activity) showEmployeeActivities(activity.dataset.employee, JSON.parse(activity.dataset.dashboardActivities));
+});
 
 function closeEmployeeActivities() {
     const modal = document.getElementById('employeeActivitiesModal');

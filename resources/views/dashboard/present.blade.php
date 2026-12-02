@@ -5,7 +5,7 @@
     <div class="bg-white border-2 border-emerald-300 rounded-2xl shadow-sm overflow-hidden">
         <div class="p-4 border-b bg-emerald-50/60 flex justify-between items-center">
             <div>
-                <h3 class="font-extrabold text-emerald-950 text-sm">Daftar Seluruh Pegawai yang Masuk / Hadir Hari Ini</h3>
+                <h3 class="font-extrabold text-emerald-950 text-sm">Daftar Seluruh Pegawai yang Masuk / Hadir</h3>
                 <p class="text-xs text-emerald-700">Termasuk pegawai tepat waktu dan yang terlambat.</p>
             </div>
             <span class="text-xs font-black text-emerald-800 bg-emerald-100 px-3 py-1 rounded-full border border-emerald-300">
@@ -43,9 +43,9 @@
                             </td>
                             <td class="py-3.5 px-4 text-center">
                                 @if($item['attendance']->check_in_photo)
-                                    <img loading="lazy" decoding="async" src="{{ asset('storage/' . $item['attendance']->check_in_photo) }}"
+                                    <img loading="lazy" decoding="async" src="{{ route('photo.preview', ['path' => $item['attendance']->check_in_photo]) }}"
                                         class="size-11 mx-auto rounded-full object-cover border-2 border-emerald-500 cursor-pointer shadow hover:scale-110 transition"
-                                        onclick="showDashboardPhoto('{{ asset('storage/' . $item['attendance']->check_in_photo) }}', 'Foto Wajah Masuk: {{ $item['employee']->user->name }}')">
+                                        data-dashboard-photo="{{ route('photo.preview', ['path' => $item['attendance']->check_in_photo, 'original' => 1]) }}" data-photo-title="Foto Wajah Masuk: {{ $item['employee']->user->name }}">
                                 @else
                                     <span class="text-xs text-gray-400">-</span>
                                 @endif
@@ -56,7 +56,7 @@
                                         <span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-bold text-[11px]">
                                             {{ $item['monev_activities']->count() }} Kegiatan
                                         </span>
-                                        <button type="button" onclick='showEmployeeActivities(@json($item['employee']->user->name), @json($item['monev_activities']))'
+                                        <button type="button" data-employee="{{ $item['employee']->user->name }}" data-dashboard-activities="{{ $item['monev_activities']->toJson() }}"
                                             class="btn-colorful px-2.5 py-1 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white rounded text-[11px] font-bold transition shadow-sm border border-transparent">
                                             Lihat Kegiatan
                                         </button>
@@ -68,7 +68,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="py-8 text-center text-gray-400 text-xs">Belum ada pegawai yang melakukan absensi masuk hari ini.</td>
+                            <td colspan="7" class="py-8 text-center text-gray-400 text-xs">Belum ada pegawai yang melakukan absensi masuk pada tanggal ini.</td>
                         </tr>
                     @endforelse
                 </tbody>

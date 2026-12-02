@@ -9,7 +9,7 @@
                     <span class="p-1 rounded bg-amber-500 text-white">
                         <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                     </span>
-                    Daftar Pegawai yang Terlambat Hadir Hari Ini
+                    Daftar Pegawai yang Terlambat Hadir
                 </h3>
                 <p class="text-xs text-amber-800 mt-0.5">Pegawai yang melakukan absensi masuk setelah batas jam masuk yang ditentukan kantor.</p>
             </div>
@@ -44,9 +44,9 @@
                             </td>
                             <td class="py-3.5 px-4 text-center">
                                 @if($item['attendance']->check_in_photo)
-                                    <img loading="lazy" decoding="async" src="{{ asset('storage/' . $item['attendance']->check_in_photo) }}"
+                                    <img loading="lazy" decoding="async" src="{{ route('photo.preview', ['path' => $item['attendance']->check_in_photo]) }}"
                                         class="size-11 mx-auto rounded-full object-cover border-2 border-amber-500 cursor-pointer shadow hover:scale-110 transition"
-                                        onclick="showDashboardPhoto('{{ asset('storage/' . $item['attendance']->check_in_photo) }}', 'Foto Wajah Terlambat: {{ $item['employee']->user->name }}')">
+                                        data-dashboard-photo="{{ route('photo.preview', ['path' => $item['attendance']->check_in_photo, 'original' => 1]) }}" data-photo-title="Foto Wajah Terlambat: {{ $item['employee']->user->name }}">
                                 @else
                                     <span class="text-xs text-gray-400">-</span>
                                 @endif
@@ -67,7 +67,7 @@
                             <td colspan="6" class="py-10 text-center text-emerald-700 font-bold text-xs bg-emerald-50/20">
                                 <div class="flex flex-col items-center justify-center">
                                     <svg class="size-8 text-emerald-500 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                                    <span>Luar biasa! Tidak ada pegawai yang terlambat hadir hari ini.</span>
+                                    <span>Luar biasa! Tidak ada pegawai yang terlambat hadir pada tanggal ini.</span>
                                 </div>
                             </td>
                         </tr>

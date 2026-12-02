@@ -4,7 +4,7 @@
         <svg class="size-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
-        @if(auth()->user()->role === 'admin')
+        @if($user->canMonitorAttendance())
             Aktivitas & Kegiatan Seluruh Pegawai yang Masuk Hari Ini:
         @else
             Aktivitas & Kegiatan yang Telah Anda Laporkan:
@@ -17,14 +17,14 @@
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
             </svg>
             <p class="text-xs font-semibold text-gray-700">
-                @if(auth()->user()->role === 'admin')
+                @if($user->canMonitorAttendance())
                     Belum ada pegawai yang mencatat kegiatan pekerjaan hari ini.
                 @else
                     Belum ada kegiatan pekerjaan yang dicatat.
                 @endif
             </p>
             <p class="text-[11px] text-gray-400 mt-0.5">
-                @if(auth()->user()->role === 'admin')
+                @if($user->canMonitorAttendance())
                     Aktivitas dari Satpam, Driver, dan Petugas Kebersihan akan langsung terpantau di sini.
                 @elseif($isBeforeClosingTime)
                     Silakan gunakan form di atas untuk mencatat kegiatan Anda.
@@ -39,7 +39,7 @@
                 <div class="bg-gray-50 hover:bg-gray-100/80 transition rounded-xl p-4 border border-gray-200">
                     <div class="flex items-start justify-between gap-3 mb-2">
                         <div class="flex items-center gap-2">
-                            @if(auth()->user()->role === 'admin')
+                            @if($user->canMonitorAttendance())
                                 <span class="font-bold text-gray-900 text-xs">{{ $act->user->name }}</span>
                                 <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800">
                                     {{ $act->user->employee?->role?->name ?? 'Pegawai Non-ASN' }}
@@ -52,7 +52,7 @@
                                 Jam {{ Carbon\Carbon::parse($act->time)->format('H:i') }} WIB
                             </span>
                         </div>
-                        @if(auth()->user()->role === 'admin' || $isBeforeClosingTime)
+                        @if($user->role === 'admin' || ($user->canSubmitAttendance() && $isBeforeClosingTime))
                             <form action="{{ route('attendance.monev.destroy', $act->id) }}" method="POST"
                                 onsubmit="return confirm('Apakah Anda yakin ingin menghapus catatan kegiatan #{{ $idx + 1 }} ini?')">
                                 @csrf
@@ -82,9 +82,9 @@
                                 <span class="font-semibold text-gray-600 block mb-1">Bukti Foto ({{ count($act->photos) }} Foto):</span>
                                 <div class="flex flex-wrap gap-2">
                                     @foreach($act->photos as $p)
-                                        <img loading="lazy" decoding="async" src="{{ asset('storage/' . $p) }}" alt="Foto Kegiatan"
+                                        <img loading="lazy" decoding="async" src="{{ route('photo.preview', ['path' => $p]) }}" alt="Foto Kegiatan"
                                             class="size-16 rounded-lg object-cover border-2 border-indigo-200 cursor-pointer hover:opacity-90 shadow-sm transition"
-                                            onclick="openPhotoModal('{{ asset('storage/' . $p) }}', 'Bukti Foto Kegiatan #{{ $idx + 1 }}')">
+                                            onclick="openPhotoModal('{{ route('photo.preview', ['path' => $p, 'original' => 1]) }}', 'Bukti Foto Kegiatan #{{ $idx + 1 }}')">
                                     @endforeach
                                 </div>
                             </div>

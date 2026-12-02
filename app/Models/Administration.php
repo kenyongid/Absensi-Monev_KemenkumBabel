@@ -35,10 +35,6 @@ class Administration extends Model
         return $this->belongsTo(User::class, 'approver_id');
     }
 
-    public function leaveCategory()
-    {
-        return $this->belongsTo(LeaveCategory::class, 'leave_category');
-    }
 
 }
 

@@ -7,6 +7,7 @@
         <button type="submit" class="app-action">Cari</button>
 
         {{-- Filter Kategori --}}
+        @if(auth()->user()->role !== 'outsourcing')
         <div>
             <select name="leave_category"
                 class="text-gray-700 font-medium rounded-lg py-1.5 px-3 text-xs border border-gray-300 outline-none bg-gray-50 focus:ring-1 focus:ring-blue-500"
@@ -19,6 +20,7 @@
                 @endforeach
             </select>
         </div>
+        @endif
 
         {{-- Filter Status --}}
         <div>

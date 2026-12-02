@@ -22,33 +22,27 @@
     </div>
 </div>
 
-{{-- Reject Modal (Fixed Closing) --}}
-<div id="rejectModal" style="display: none;" class="fixed inset-0 bg-black/60 z-[110] items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl relative" onclick="event.stopPropagation()">
-        <div class="flex items-center justify-between mb-2">
-            <h3 class="text-lg font-bold text-gray-800">Tolak Pengajuan Izin</h3>
-            <button type="button" onclick="closeRejectModal()" class="text-gray-400 hover:text-gray-700 text-2xl font-bold w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 transition">&times;</button>
-        </div>
-        <p class="text-xs text-gray-500 mb-4">Berikan alasan penolakan izin yang akan disampaikan kepada pegawai non-ASN.</p>
+<dialog id="rejectModal" aria-labelledby="reject-modal-title" aria-describedby="reject-modal-description"
+    class="m-auto w-[calc(100%_-_2rem)] max-w-md rounded-2xl bg-white p-0 shadow-2xl backdrop:bg-black/60">
+    <header class="border-b border-rose-100 bg-rose-50 px-5 py-4">
+        <h3 id="reject-modal-title" class="flex items-center gap-2 font-bold text-rose-950">
+            <i class="fa-solid fa-circle-xmark" aria-hidden="true"></i>
+            Tolak pengajuan izin atau cuti
+        </h3>
+        <p id="reject-modal-description" class="mt-1 text-sm text-slate-700">Alasan penolakan akan ditampilkan kepada pegawai.</p>
+    </header>
 
-        <form id="rejectForm" method="POST" action="">
-            @csrf
-            <div class="mb-4">
-                <label class="block text-xs font-semibold text-gray-700 mb-1">Alasan Penolakan <span class="text-red-500">*</span></label>
-                <textarea name="approver_note" id="approver_note" rows="3" required
-                    class="w-full border border-gray-300 rounded-lg p-2.5 text-xs focus:ring-2 focus:ring-red-400 focus:outline-none"
-                    placeholder="Contoh: Jadwal jaga pengamanan sedang kekurangan personel, mohon ajukan di tanggal lain..."></textarea>
-            </div>
-            <div class="flex justify-end gap-2">
-                <button type="button" onclick="closeRejectModal()"
-                    class="px-4 py-2 border rounded-lg text-xs font-semibold text-gray-600 hover:bg-gray-100 transition">
-                    Batal
-                </button>
-                <button type="submit"
-                    class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold shadow transition">
-                    Kirim Penolakan
-                </button>
-            </div>
-        </form>
-    </div>
-</div>
+    <form id="rejectForm" method="POST" class="p-5">
+        @csrf
+        <label for="approver_note" class="mb-1 block text-sm font-semibold text-slate-800">Alasan penolakan</label>
+        <textarea name="approver_note" id="approver_note" rows="4" maxlength="255" required autofocus
+            class="w-full rounded-xl border border-slate-300 p-3 text-sm focus:border-rose-500"
+            placeholder="Tuliskan alasan penolakan..."></textarea>
+        <div class="mt-4 flex flex-wrap justify-end gap-2">
+            <button type="button" onclick="closeRejectModal()" class="app-action app-action-secondary">Batal</button>
+            <button type="submit" class="rounded-xl bg-rose-700 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-800">
+                Kirim penolakan
+            </button>
+        </div>
+    </form>
+</dialog>

@@ -8,28 +8,30 @@
 
         @include('attendance.daily.holiday-announcements')
 
-        @include('attendance.daily.leave-status')
+        @if($user->canSubmitAttendance())
+            @include('attendance.daily.leave-status')
 
-        @unless($attendanceClosed)
-            @include('attendance.daily.office')
-        @endunless
+            @unless($attendanceClosed)
+                @include('attendance.daily.office')
+            @endunless
 
-        @if($errors->hasAny(['photo', 'latitude', 'longitude', 'shift', 'attendance_id', 'attendance_date']))
-            <p role="alert" class="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">
-                {{ $errors->first('photo') ?: $errors->first('latitude') ?: $errors->first('longitude') ?: $errors->first('shift') ?: $errors->first('attendance_id') ?: $errors->first('attendance_date') }}
-            </p>
-        @endif
-
-        <div id="presensi-hari-ini">
-            @if($attendanceClosed)
-                <p class="mb-6 rounded-xl bg-rose-50 p-4 font-semibold text-rose-800">Libur kerja hari ini. Presensi ditutup.</p>
-            @else
-                <div class="attendance-grid grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-                    @include('attendance.daily.check-in')
-                    @include('attendance.daily.check-out', ['attendance' => $checkoutAttendance])
-                </div>
+            @if($errors->hasAny(['photo', 'latitude', 'longitude', 'shift', 'attendance_id', 'attendance_date']))
+                <p role="alert" class="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">
+                    {{ $errors->first('photo') ?: $errors->first('latitude') ?: $errors->first('longitude') ?: $errors->first('shift') ?: $errors->first('attendance_id') ?: $errors->first('attendance_date') }}
+                </p>
             @endif
-        </div>
+
+            <div id="presensi-hari-ini">
+                @if($attendanceClosed)
+                    <p class="mb-6 rounded-xl bg-rose-50 p-4 font-semibold text-rose-800">Libur kerja hari ini. Presensi ditutup.</p>
+                @else
+                    <div class="attendance-grid grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                        @include('attendance.daily.check-in')
+                        @include('attendance.daily.check-out', ['attendance' => $checkoutAttendance])
+                    </div>
+                @endif
+            </div>
+        @endif
 
         @include('attendance.daily.calendar')
 

@@ -1,5 +1,5 @@
 {{-- ========================================================================= --}}
-{{-- Tab 6: Laporan Monev Hari Ini                                             --}}
+{{-- Tab 6: Laporan Monev                                             --}}
 {{-- ========================================================================= --}}
 <div id="tab-monev" class="tab-pane hidden">
     <div class="bg-white border-2 border-indigo-300 rounded-2xl shadow-sm overflow-hidden">
@@ -9,7 +9,7 @@
                     <span class="p-1.5 rounded-lg bg-indigo-600 text-white">
                         <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" /></svg>
                     </span>
-                    Monitoring Laporan Monev & Aktivitas Pegawai Non-ASN Hari Ini
+                    Monitoring Laporan Monev & Aktivitas Pegawai Non-ASN
                 </h3>
                 <p class="text-xs text-indigo-700 mt-0.5">Seluruh rincian tugas dan kendala lapangan yang dilaporkan oleh Satpam, Driver, dan Petugas Kebersihan.</p>
             </div>
@@ -25,7 +25,7 @@
                 <svg class="size-12 mx-auto text-gray-300 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                 </svg>
-                <p class="font-semibold text-gray-600 text-sm">Belum ada pegawai yang mengirimkan aktivitas kegiatan monev hari ini.</p>
+                <p class="font-semibold text-gray-600 text-sm">Belum ada pegawai yang mengirimkan aktivitas kegiatan monev pada tanggal ini.</p>
                 <p class="text-gray-400 mt-1">Kegiatan yang dicatat oleh Satpam, Driver, atau Petugas Kebersihan akan langsung muncul di sini secara real-time.</p>
             </div>
         @else
@@ -67,9 +67,9 @@
                                     <span class="font-bold text-gray-700 block mb-1">Bukti Foto Dokumentasi ({{ count($act->photos) }} Foto):</span>
                                     <div class="flex flex-wrap gap-2">
                                         @foreach($act->photos as $p)
-                                            <img loading="lazy" decoding="async" src="{{ asset('storage/' . $p) }}" alt="Foto Monev"
+                                            <img loading="lazy" decoding="async" src="{{ route('photo.preview', ['path' => $p]) }}" alt="Foto Monev"
                                                 class="size-16 rounded-xl object-cover border-2 border-indigo-200 cursor-pointer hover:scale-105 shadow transition"
-                                                onclick="showDashboardPhoto('{{ asset('storage/' . $p) }}', 'Bukti Kegiatan: {{ $act->user->name }}')">
+                                                data-dashboard-photo="{{ route('photo.preview', ['path' => $p, 'original' => 1]) }}" data-photo-title="Bukti Kegiatan: {{ $act->user->name }}">
                                         @endforeach
                                     </div>
                                 </div>

@@ -8,7 +8,7 @@
             Tambah Catatan Kegiatan #{{ $activityCount + 1 }} dari 10:
         </h3>
 
-        <form action="{{ route('attendance.monev.store', [], false) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
+        <form id="monev-form" action="{{ route('attendance.monev.store', [], false) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
             @csrf
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {{-- Uraian Aktivitas --}}
@@ -40,19 +40,26 @@
 
             {{-- Bukti Foto Kegiatan (Maks 3 Foto) --}}
             <div>
-                <label class="block text-xs font-semibold text-gray-700 mb-1">
-                    3. Bukti Foto Kegiatan (Maksimal 3 Foto)
-                </label>
-                <input type="file" name="activity_photos[]" multiple accept="image/*"
-                    onchange="previewMonevPhotos(this)"
-                    class="w-full border border-gray-300 rounded-xl p-2 text-xs bg-white focus:outline-none file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-indigo-600 file:text-white hover:file:bg-indigo-700 file:shadow-sm file:cursor-pointer">
-                <p class="text-[11px] text-gray-500 mt-1">Dapat memilih 1 hingga 3 foto dokumentasi pekerjaan (JPG, PNG, max 3MB).</p>
-
-                {{-- Container Preview Foto --}}
-                <div id="monevPhotosPreview" class="flex gap-2 mt-2"></div>
+                <p class="mb-1 text-xs font-semibold text-gray-700">3. Bukti Foto Kegiatan (Opsional, maksimal 3 foto)</p>
+                <div class="rounded-xl border border-indigo-100 bg-white p-3">
+                    <video id="monev-camera" autoplay playsinline muted hidden
+                        class="mb-3 max-h-80 w-full rounded-lg bg-slate-900 object-contain"></video>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" id="monev-camera-toggle" class="app-action app-action-secondary">Buka kamera</button>
+                        <button type="button" id="monev-camera-switch" class="app-action app-action-secondary" hidden>Ganti kamera</button>
+                        <button type="button" id="monev-camera-capture" class="app-action" hidden disabled>Ambil foto</button>
+                    </div>
+                    <p id="monev-camera-status" role="status" class="mt-2 text-xs text-slate-700"></p>
+                    <div id="monev-photo-previews" class="flex flex-wrap gap-2"></div>
+                </div>
                 @error('activity_photos')
                     <span class="text-xs text-red-600">{{ $message }}</span>
                 @enderror
+                @foreach($errors->get('activity_photos.*') as $messages)
+                    @foreach($messages as $message)
+                        <p class="text-xs text-red-600">{{ $message }}</p>
+                    @endforeach
+                @endforeach
             </div>
 
             <div class="flex justify-end pt-2">

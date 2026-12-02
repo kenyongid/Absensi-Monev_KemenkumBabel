@@ -6,6 +6,7 @@
 
         <div class="app-shell">
             <x-layouts.sidebar :active="$active ?? ''" />
+            <x-layouts.sidebar :active="$active ?? ''" :mobile="true" />
 
             <main id="main-content" class="app-content" tabindex="-1">
                 {{ $slot }}

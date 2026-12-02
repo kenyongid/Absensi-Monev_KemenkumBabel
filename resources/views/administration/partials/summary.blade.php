@@ -23,7 +23,9 @@
                         {{ $al->user?->employee?->role?->name ?? 'Non-ASN' }}
                     </span>
                     <span class="text-amber-700 font-medium">
-                        - {{ $categories[$al->leave_category] ?? $al->leave_category }}
+                        @if(auth()->user()->role !== 'outsourcing')
+                            - {{ $categories[$al->leave_category] ?? $al->leave_category }}
+                        @endif
                         (s/d {{ \Carbon\Carbon::parse($al->end_date)->translatedFormat('d M') }})
                     </span>
                 </div>

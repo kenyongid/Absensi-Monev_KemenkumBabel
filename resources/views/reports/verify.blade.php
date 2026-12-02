@@ -1,0 +1,11 @@
+<x-layout-app title="Verifikasi penerbitan dokumen">
+    <main class="mx-auto max-w-lg px-4 py-12">
+        <section class="space-y-3 rounded-xl border bg-white p-6">
+            <h1 class="text-xl font-bold text-emerald-800">Referensi penerbitan valid</h1>
+            <p class="font-semibold">{{ $title }}</p>
+            <p>Referensi <strong>{{ $reference }}</strong></p>
+            <p class="text-sm text-slate-700">{{ \Carbon\Carbon::parse((string) $issued)->locale('id')->translatedFormat('d F Y, H:i') }} WIB</p>
+            <p class="text-sm text-slate-700">Cocokkan referensi ini dengan kode pada laporan. Halaman ini memverifikasi penerbitan referensi oleh SAPA.</p>
+        </section>
+    </main>
+</x-layout-app>
