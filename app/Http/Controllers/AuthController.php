@@ -31,6 +31,7 @@ class AuthController extends Controller
         $credentials = [
             'username' => $validated['username'],
             'password' => $validated['password'],
+            'disabled_at' => null,
         ];
         $request->session()->forget('staff_login');
         if (config('auth.block_demo_passwords') && in_array($credentials['password'], [UserSeeder::DEMO_PASSWORD, NonAsnDummySeeder::DEMO_PASSWORD], true)) {
@@ -94,7 +95,7 @@ class AuthController extends Controller
         }
 
         $request->session()->forget('staff_login');
-        $staff = User::whereKey($challenge['user_id'])->whereIn('role', ['admin', 'supervisor'])->first();
+        $staff = User::whereKey($challenge['user_id'])->whereNull('disabled_at')->whereIn('role', ['admin', 'supervisor'])->first();
         if (!$staff || ($challenge['email'] ?? null) !== $staff->email
             || !hash_equals($challenge['password_version'], hash('sha256', $staff->password))) {
             return redirect()->route('login');
@@ -108,6 +109,8 @@ class AuthController extends Controller
     private function finishLogin(Request $request)
     {
         $request->session()->regenerate();
+        $request->session()->put('account_access_version', Auth::user()->access_version);
+        $request->session()->flash('show_app_intro', true);
         $destination = Auth::user()->canMonitorAttendance() ? 'dashboard' : 'attendance.index';
         return redirect()->intended(route($destination));
     }

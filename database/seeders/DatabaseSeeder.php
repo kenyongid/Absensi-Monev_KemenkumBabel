@@ -15,8 +15,6 @@ class DatabaseSeeder extends Seeder
         $this->call([
             UserSeeder::class,
             RoleSeeder::class,
-            TaskLevelSeeder::class,
-            TaskStatusSeeder::class,
             NonAsnDummySeeder::class,
         ]);
     }

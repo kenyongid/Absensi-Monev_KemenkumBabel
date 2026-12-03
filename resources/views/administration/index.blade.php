@@ -1,6 +1,9 @@
 <x-layouts.layout :title="$title" :active="$active">
     <div class="max-w-7xl mx-auto">
         @include('administration.partials.header')
+        @if($errors->any())
+            <p role="alert" class="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{{ $errors->first() }}</p>
+        @endif
 
         @include('administration.partials.summary')
 

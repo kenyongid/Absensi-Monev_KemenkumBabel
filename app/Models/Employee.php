@@ -46,11 +46,6 @@ class Employee extends Model
         return $this->belongsTo(OutsourcingCompany::class);
     }
 
-    public function users()
-    {
-        return $this->belongsToMany(User::class, 'project_employees', 'project_id', 'user_id');
-    }
-
     public function user()
     {
         return $this->belongsTo(User::class);
@@ -61,10 +56,6 @@ class Employee extends Model
         return $query->whereHas('user', fn ($user) => $user->nonAsn());
     }
 
-    public function projects()
-    {
-        return $this->belongsToMany(Project::class, 'project_employees');
-    }
     public function administration()
     {
         return $this->hasMany(Administration::class, 'user_id');

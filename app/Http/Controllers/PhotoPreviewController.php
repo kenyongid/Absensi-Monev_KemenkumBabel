@@ -7,6 +7,7 @@ use App\Models\Attendance;
 use App\Models\Employee;
 use App\Models\MonevActivity;
 use App\Models\User;
+use App\Support\OutsourcingHistory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
@@ -20,12 +21,14 @@ class PhotoPreviewController extends Controller
         $visibleOwners = User::visibleTo($user)
             ->when(!$user->canMonitorAttendance(), fn ($q) => $q->whereKey($user->id))
             ->select('id');
+        $recordOwners = User::query()->when(!$user->canMonitorAttendance(), fn ($q) => $q->whereKey($user->id))->select('id');
         $authorized = match ($parts[1]) {
             'users-image' => Employee::where('photo', $path)->whereIn('user_id', $visibleOwners)->exists(),
-            'attendance_checkin', 'attendance_checkout' => Attendance::where($parts[1] === 'attendance_checkin' ? 'check_in_photo' : 'check_out_photo', $path)
-                ->whereIn('user_id', $visibleOwners)->exists(),
-            'monev_activity_photos' => MonevActivity::whereJsonContains('photos', $path)->whereIn('user_id', $visibleOwners)->exists()
-                || Attendance::whereJsonContains('activity_photos', $path)->whereIn('user_id', $visibleOwners)->exists(),
+            'attendance_checkin', 'attendance_checkout' => OutsourcingHistory::records(
+                Attendance::where($parts[1] === 'attendance_checkin' ? 'check_in_photo' : 'check_out_photo', $path), $user
+            )->whereIn('user_id', $recordOwners)->exists(),
+            'monev_activity_photos' => OutsourcingHistory::records(MonevActivity::whereJsonContains('photos', $path), $user)->whereIn('user_id', $recordOwners)->exists()
+                || OutsourcingHistory::records(Attendance::whereJsonContains('activity_photos', $path), $user)->whereIn('user_id', $recordOwners)->exists(),
             'leave_attachments' => $user->role !== 'outsourcing' && Administration::where('attachment', $path)
                 ->whereIn('user_id', $visibleOwners)->exists(),
         };

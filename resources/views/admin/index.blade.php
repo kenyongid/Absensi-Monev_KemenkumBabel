@@ -64,6 +64,9 @@
                                 @if($employee->user?->username)
                                     <p class="mt-1 text-xs text-slate-600">{{ $employee->user->username }}</p>
                                 @endif
+                                @if($employee->user?->disabled_at)
+                                    <p class="mt-1 text-xs font-semibold text-rose-700">Akun nonaktif</p>
+                                @endif
                             </td>
                             <td class="px-2 py-2.5 text-sm">
                                 <span class="px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-gray-100 text-gray-700">
@@ -112,13 +115,15 @@
                                         <svg class="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
                                         Rubah
                                     </a>
+                                    @if($employee->user && !$employee->user->disabled_at && $employee->user->role !== 'admin')
                                     <button type="button" data-employee-id="{{ $employee->id }}" data-employee-name="{{ $employee->user?->name }}" onclick="event.stopPropagation(); confirmDeleteDirect(this.dataset.employeeId, this.dataset.employeeName)"
                                         style="background-color: #e11d48; color: #ffffff !important; border: 1px solid #f43f5e;"
                                         class="btn-colorful px-3.5 py-1.5 text-white rounded-xl text-xs font-bold shadow-sm transition flex items-center gap-1 hover:opacity-95 active:shadow-inner cursor-pointer"
-                                        title="Hapus akun pegawai ini">
+                                        title="Nonaktifkan akun pegawai ini">
                                         <svg class="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                                        Hapus
+                                        Nonaktifkan
                                     </button>
+                                    @endif
                                 </div>
                             </td>
                         </tr>
@@ -139,11 +144,11 @@
     function confirmDeleteDirect(employeeId, employeeName) {
         if (typeof Swal !== 'undefined') {
             Swal.fire({
-                title: 'Hapus akun pegawai?',
-                text: `Akun ${employeeName} dan data yang terkait akan dihapus permanen.`,
+                title: 'Nonaktifkan akun pegawai?',
+                text: `Akun ${employeeName} akan kehilangan akses masuk. Arsip tetap tersimpan.`,
                 icon: 'warning',
                 showCancelButton: true,
-                confirmButtonText: 'Ya, Hapus Sekarang!',
+                confirmButtonText: 'Ya, nonaktifkan',
                 cancelButtonText: 'Batal',
                 confirmButtonColor: '#e11d48',
                 cancelButtonColor: '#64748b',
@@ -167,23 +172,23 @@
                         if (data.success) {
                             Swal.fire({
                                 icon: 'success',
-                                title: 'Berhasil Dihapus!',
-                                text: `Akun ${employeeName} telah berhasil dihapus.`,
+                                title: 'Akun dinonaktifkan',
+                                text: `Akun ${employeeName} dinonaktifkan.`,
                                 confirmButtonColor: '#2563eb'
                             }).then(() => {
                                 location.reload();
                             });
                         } else {
-                            Swal.fire('Gagal!', data.message || 'Gagal menghapus user.', 'error');
+                            Swal.fire('Gagal!', data.message || 'Akun gagal dinonaktifkan.', 'error');
                         }
                     })
                     .catch(err => {
-                        Swal.fire('Error!', 'Terjadi kendala saat menghapus data.', 'error');
+                        Swal.fire('Error!', 'Terjadi kendala saat menonaktifkan akun.', 'error');
                     });
                 }
             });
         } else {
-            if (confirm(`Apakah Anda yakin ingin menghapus akun pegawai ${employeeName}?`)) {
+            if (confirm(`Apakah Anda yakin ingin menonaktifkan akun pegawai ${employeeName}?`)) {
                 const form = document.createElement('form');
                 form.method = 'POST';
                 form.action = `/admin/${employeeId}`;

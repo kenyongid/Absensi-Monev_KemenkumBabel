@@ -13,11 +13,11 @@
             </span>
         </div>
         <div class="overflow-x-auto">
-            <table data-mobile-pages class="w-full border-collapse text-left text-sm">
+            <table data-dashboard-attendance data-mobile-pages class="w-full border-collapse text-left text-sm">
                 <thead class="bg-gray-100 text-gray-700 text-xs uppercase font-extrabold">
                     <tr>
                         <th class="py-3 px-4">Pegawai</th>
-                        <th class="py-3 px-4">Role</th>
+                        <th class="py-3 px-4">Divisi</th>
                         <th class="py-3 px-4 text-center">Waktu Masuk</th>
                         <th class="py-3 px-4 text-center">Status</th>
                         <th class="py-3 px-4 text-center">Waktu Pulang</th>
@@ -27,7 +27,7 @@
                 </thead>
                 <tbody class="divide-y divide-gray-200">
                     @forelse($listMasuk as $item)
-                        <tr class="hover:bg-gray-50 transition">
+                        <tr data-division="{{ $item['employee']->role?->id ?? 'unassigned' }}" class="hover:bg-gray-50 transition">
                             <td class="py-3.5 px-4 font-bold text-gray-900">{{ $item['employee']->user->name }}</td>
                             <td class="py-3.5 px-4 text-xs font-semibold text-gray-600">{{ $item['employee']->role?->name }}</td>
                             <td class="py-3.5 px-4 text-center font-bold text-gray-800">

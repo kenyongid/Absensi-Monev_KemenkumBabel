@@ -19,6 +19,7 @@
                                 </option>
                             @endforeach
                         </select>
+                        <p class="mt-2 text-xs text-slate-600">Cuti tahunan maksimal {{ $annualLeaveLimit }} hari kerja per tahun kalender. Pengajuan yang menunggu persetujuan ikut memakai kuota.</p>
                         @error('leave_category')
                             <span class="text-red-600 text-xs mt-1">{{ $message }}</span>
                         @enderror

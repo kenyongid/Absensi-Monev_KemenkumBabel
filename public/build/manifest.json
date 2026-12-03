@@ -1,6 +1,6 @@
 {
   "resources/css/app.css": {
-    "file": "assets/app-DY3fkVwR.css",
+    "file": "assets/app-BbWNKs7b.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -9,7 +9,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-C-XtocUC.js",
+    "file": "assets/app-BS-ynUnC.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true

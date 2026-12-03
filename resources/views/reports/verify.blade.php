@@ -8,4 +8,5 @@
             <p class="text-sm text-slate-700">Cocokkan referensi ini dengan kode pada laporan. Halaman ini memverifikasi penerbitan referensi oleh SAPA.</p>
         </section>
     </main>
+    <x-layouts.footer />
 </x-layout-app>

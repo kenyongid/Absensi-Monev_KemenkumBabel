@@ -200,6 +200,46 @@ a.header-avatar:hover { border-color: var(--brand-yellow); background: var(--bra
 }
 .notify { position: fixed !important; top: 1rem !important; right: 1.25rem !important; z-index: 999999 !important; }
 
+.app-footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem 1rem;
+}
+.app-support-link {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    min-height: 2.75rem;
+    color: #155b46;
+    font-weight: 650;
+    text-decoration: underline;
+    text-underline-offset: .2em;
+}
+.creator-mark {
+    display: inline-block;
+    margin-inline-end: .3rem;
+    padding: .08rem .3rem;
+    border: 1px solid #c4d1e3;
+    border-radius: .25rem;
+    color: #28466e;
+    font-size: .65rem;
+    font-weight: 750;
+    letter-spacing: .06em;
+}
+
+.app-footer.verification-footer {
+    justify-content: center;
+    align-items: center;
+    gap: .25rem .9rem;
+    padding: .75rem 1rem;
+    text-align: center;
+}
+.verification-footer .app-footer-links { justify-content: center; }
+@media (max-width: 480px) {
+    .app-footer.verification-footer { flex-direction: column; align-items: center; }
+}
+
 @media (max-width: 767px) {
     .app-header-inner { padding-inline: .75rem; gap: .5rem; }
     .app-header-start { gap: .45rem; }

@@ -1,72 +1,51 @@
 # SAPA Kemenkum Babel
 
-SAPA adalah singkatan dari Sistem Absensi dan Pemantauan Aktivitas.
+SAPA (Sistem Absensi dan Pemantauan Aktivitas) adalah aplikasi internal Kanwil Kementerian Hukum Kepulauan Bangka Belitung untuk presensi dan pemantauan aktivitas pegawai Non-ASN.
 
-**Sistem Informasi Monitoring Aktivitas dan Kehadiran Pegawai Non-ASN Kanwil Kemenkum Babel**
+## Fitur
 
-Aplikasi internal untuk mencatat presensi dan kegiatan harian, mengelola pengajuan izin atau cuti, serta menyiapkan rekap kehadiran dan aktivitas pegawai.
-
-## Fitur utama
-
-| Fitur | Kegunaan |
-| --- | --- |
-| Presensi | Absen masuk dan pulang dengan validasi radius kantor dan foto langsung dari kamera browser. |
-| Aktivitas Monev | Catat kegiatan harian, kendala, dan bukti foto. Aktivitas dapat direkap berdasarkan periode dan pegawai. |
-| Izin dan cuti | Ajukan permohonan dengan lampiran bila diperlukan. Admin dan supervisor dapat meninjau pengajuan melalui notifikasi di navbar. |
-| Dashboard dan laporan | Pantau kartu statistik kehadiran yang diperbarui setiap 30 detik. Cetak atau simpan rekap harian, bulanan, dan tahunan sebagai PDF melalui browser. |
-| Profil dan pengelolaan SDM | Pengguna dapat memperbarui foto dan biodata sendiri. Admin mengelola akun, divisi, hak akses, serta pengaturan lokasi dan jam presensi. |
+- Presensi masuk dan pulang dengan foto langsung dari kamera dan validasi lokasi. Akses dari HP menggunakan HTTPS agar kamera dan lokasi tersedia.
+- Monev harian dengan pilihan kamera depan atau belakang dan bukti foto.
+- Pengajuan izin dan cuti dengan lampiran. Cuti tahunan memiliki kuota 24 hari kerja per akun per tahun kalender, termasuk pengajuan yang sedang menunggu peninjauan.
+- Dashboard per tanggal dan divisi, kalender hari libur, serta rekap gabungan kehadiran dan Monev yang bisa dicetak atau disimpan sebagai PDF.
+- Masuk dengan username, verifikasi OTP email untuk Admin, dan reset kata sandi melalui email. Pengajuan baru mengirim notifikasi email kepada Admin dan Kabag aktif.
 
 ## Hak akses
 
 | Peran | Akses utama |
 | --- | --- |
-| Admin | Dashboard, laporan seluruh pegawai, persetujuan izin dan cuti, pengelolaan SDM, serta pengaturan presensi. |
-| Supervisor | Dashboard, laporan seluruh pegawai, dan persetujuan izin dan cuti. |
-| Pegawai | Presensi, aktivitas Monev, pengajuan izin atau cuti, dan rekapan sendiri. |
+| Pegawai Non-ASN | Mengisi presensi dan Monev, mengajukan izin atau cuti, dan melihat rekapan sendiri. |
+| Kabag / Supervisor | Memantau pegawai, meninjau izin atau cuti, dan membuka laporan. |
+| Admin | Akses peninjauan dan laporan, pengelolaan akun dan perusahaan, serta pengaturan presensi dan hari libur. |
+| Tim Outsourcing | Akses baca untuk pemantauan pegawai sesuai perusahaan dan riwayat penempatannya. |
 
-Divisi yang tersedia meliputi **Petugas Kebersihan, Satpam, Driver, dan Kabag (Kepala Bagian)**. Hak akses akun ditetapkan secara terpisah dari divisi.
+Peran akun mengatur izin akses. Divisi dipakai untuk pengelompokan pegawai, sedangkan perusahaan menentukan cakupan pemantauan Outsourcing.
 
 ## Menjalankan secara lokal
 
-Proyek menggunakan Laravel 12, Blade, Tailwind CSS, dan Vite 7. Siapkan **PHP 8.2 atau lebih baru**, Node.js 22.12 atau lebih baru, Composer, dan MySQL. Perintah berikut menggunakan PowerShell dan bisa dijalankan dari terminal Laragon.
+Siapkan PHP 8.2 atau lebih baru dengan ekstensi PDO MySQL dan GD, Composer, MySQL, serta Node.js 22.12 atau lebih baru. Jalankan dari root proyek. Contoh ini memakai PowerShell dan database lokal yang sudah dibuat.
 
-1. Nyalakan MySQL, buat database kosong, lalu jalankan perintah berikut dari folder proyek.
+1. Pada checkout baru, salin konfigurasi contoh dan instal dependensi.
 
-   ```powershell
+   ~~~powershell
    Copy-Item .env.example .env
-   New-Item -ItemType Directory -Force -Path bootstrap/cache,storage/framework/views,storage/framework/sessions,storage/framework/cache/data | Out-Null
    composer install
    php artisan key:generate
-   ```
+   npm ci
+   npm run build
+   ~~~
 
-2. Sesuaikan `DB_DATABASE`, `DB_USERNAME`, dan `DB_PASSWORD` di `.env` dengan database lokal. Setel `APP_URL` ke `http://127.0.0.1:8000` jika memakai server Artisan, lalu jalankan migrasi, tautkan penyimpanan, dan mulai server.
+2. Isi pengaturan database di .env dan setel APP_URL ke alamat aplikasi yang akan diakses. Untuk Artisan lokal, gunakan http://127.0.0.1:8000. Jalankan migrasi dan mulai server.
 
-   ```powershell
+   ~~~powershell
    php artisan migrate
-   php artisan storage:link
    php artisan serve
-   ```
+   ~~~
 
-3. Buka aplikasi dan masuk dengan akun yang tersedia. Untuk mengisi database lokal baru dengan akun contoh dan data uji, jalankan `php artisan db:seed` satu kali. Akun admin contoh didefinisikan di [UserSeeder.php](database/seeders/UserSeeder.php). [Buka SAPA Kemenkum Babel di server lokal](http://127.0.0.1:8000)
+3. Gunakan akun pengujian yang disiapkan untuk database lokal. OTP dan reset kata sandi memerlukan mailer yang dapat diakses. Lihat panduan developer untuk seed lokal, penyiapan email, dan pengujian.
 
-### Pengembangan aset frontend
+## Dokumentasi tim
 
-Jika mengubah aset Vite di `resources/css` atau `resources/js`, gunakan Node.js dan npm untuk membangun ulang aset.
-
-```powershell
-npm ci
-npm run build
-```
-
-Gunakan `npm run dev` di terminal terpisah saat mengerjakan aset dengan Vite.
-
-## Penggunaan
-
-- **Presensi** — Izinkan akses kamera dan lokasi di browser. Akses dari HP memakai HTTPS agar kedua fitur tersedia.
-- **Rekap bulanan** — Buka **Rekapan Absensi & Monev**, pilih bulan dan tahun, lalu klik **Tampilkan rekap**. Admin dan supervisor juga bisa memilih pegawai.
-- **Cetak laporan** — Di dashboard, pilih bulan atau **Setahun penuh**, tentukan tahun, lalu klik **Buka laporan cetak**. Gunakan **Cetak / Simpan PDF** untuk menyimpan laporan lewat dialog cetak browser.
-- **Foto dan lampiran** — Jika file sudah tersimpan tetapi gagal tampil pada instalasi baru, periksa tautan dari `public/storage` ke `storage/app/public`. Perintah `php artisan storage:link` membuat tautan tersebut.
-
----
+[Panduan developer SAPA](README-DEVELOPER.md) memuat peta kode, aturan penempatan file, konfigurasi lokal, dan langkah verifikasi sebelum menggabungkan perubahan.
 
 © 2026 Fadhil Raihan · SAPA Kemenkum Babel

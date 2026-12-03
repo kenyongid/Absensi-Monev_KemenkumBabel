@@ -41,6 +41,11 @@ class WorkCalendar
         return in_array($schedule, ['nasional', 'libur'], true);
     }
 
+    public static function worksOn(Carbon $date, Collection $holidays, bool $isSecurity): bool
+    {
+        return $isSecurity || !self::isDayOff(self::schedule($date, $holidays));
+    }
+
     public static function todaySchedule(Carbon $date): string
     {
         return self::schedule($date, self::holidays($date, $date));

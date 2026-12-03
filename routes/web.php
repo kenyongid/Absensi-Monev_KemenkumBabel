@@ -3,6 +3,8 @@
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdministrationController;
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\AttendanceRecapController;
+use App\Http\Controllers\AttendanceSettingsController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PasswordResetController;
@@ -58,18 +60,18 @@ Route::middleware(['auth', 'auth.session', RequireEmailOtp::class, LimitOutsourc
 
   // Attendance & Monev Non-ASN
   Route::get('/attendance', [AttendanceController::class, 'index'])->name('attendance.index');
-  Route::post('/attendance/holidays', [AttendanceController::class, 'saveHoliday'])->name('attendance.holidays.store');
-  Route::delete('/attendance/holidays/{date}', [AttendanceController::class, 'deleteHoliday'])
+  Route::post('/attendance/holidays', [AttendanceSettingsController::class, 'saveHoliday'])->name('attendance.holidays.store');
+  Route::delete('/attendance/holidays/{date}', [AttendanceSettingsController::class, 'deleteHoliday'])
       ->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}')->name('attendance.holidays.destroy');
   Route::post('/attendance/checkin', [AttendanceController::class, 'checkIn'])->middleware('role:user')->name('attendance.checkin');
   Route::post('/attendance/checkout', [AttendanceController::class, 'checkOut'])->middleware('role:user')->name('attendance.checkout');
   Route::post('/attendance/monev', [AttendanceController::class, 'storeMonev'])->middleware('role:user')->name('attendance.monev.store');
   Route::delete('/attendance/monev/{id}', [AttendanceController::class, 'destroyMonev'])->middleware('role:admin,user')->name('attendance.monev.destroy');
-  Route::get('/attendance/recap', [AttendanceController::class, 'recap'])->name('attendance.recap');
-  Route::get('/attendance/print', [AttendanceController::class, 'printRecap'])->name('attendance.print');
+  Route::get('/attendance/recap', [AttendanceRecapController::class, 'recap'])->name('attendance.recap');
+  Route::get('/attendance/print', [AttendanceRecapController::class, 'printRecap'])->name('attendance.print');
   Route::get('/attendance/{id}/monev', [AttendanceController::class, 'getMonevDetail'])->name('attendance.monev');
-  Route::get('/attendance/settings', [AttendanceController::class, 'settings'])->name('attendance.settings');
-  Route::post('/attendance/settings', [AttendanceController::class, 'updateSettings'])->name('attendance.settings.update');
-  Route::post('/attendance/calibrate-office', [AttendanceController::class, 'calibrateOffice'])->name('attendance.calibrate');
+  Route::get('/attendance/settings', [AttendanceSettingsController::class, 'settings'])->name('attendance.settings');
+  Route::post('/attendance/settings', [AttendanceSettingsController::class, 'updateSettings'])->name('attendance.settings.update');
+  Route::post('/attendance/calibrate-office', [AttendanceSettingsController::class, 'calibrateOffice'])->name('attendance.calibrate');
 
 });

@@ -45,10 +45,10 @@
 
         const remove = document.getElementById('delete-employee');
         const deleteFeedback = document.getElementById('employee-delete-feedback');
-        remove.addEventListener('click', async () => {
-            if (!confirm('Hapus akun ' + (remove.dataset.name || 'pegawai ini') + ' secara permanen?')) return;
+        remove?.addEventListener('click', async () => {
+            if (!confirm('Nonaktifkan akun ' + (remove.dataset.name || 'pegawai ini') + '? Arsip tetap tersimpan.')) return;
             remove.disabled = true;
-            deleteFeedback.textContent = 'Menghapus akun…';
+            deleteFeedback.textContent = 'Menonaktifkan akun…';
             try {
                 const response = await fetch(remove.dataset.url, {
                     method: 'DELETE',
@@ -61,7 +61,7 @@
                 if (!response.ok || !result.success) throw new Error();
                 window.location.assign(remove.dataset.returnUrl);
             } catch {
-                deleteFeedback.textContent = 'Akun gagal dihapus. Coba lagi.';
+                deleteFeedback.textContent = 'Akun gagal dinonaktifkan. Coba lagi.';
                 remove.disabled = false;
             }
         });

@@ -1,6 +1,45 @@
-document.getElementById('logout-form')?.addEventListener('submit', event => {
-    if (!window.confirm('Keluar dari akun sekarang?')) event.preventDefault();
-});
+import Swal from 'sweetalert2';
+
+const appIntro = document.querySelector('[data-app-intro]');
+if (appIntro) {
+    const dismissIntro = () => { appIntro.hidden = true; };
+    appIntro.hidden = false;
+    setTimeout(dismissIntro, 650);
+    for (const event of ['pointerdown', 'keydown', 'submit']) {
+        document.addEventListener(event, dismissIntro, { once: true });
+    }
+}
+
+const logoutForm = document.getElementById('logout-form');
+if (logoutForm) {
+    let confirmed = false;
+    let asking = false;
+    logoutForm.addEventListener('submit', async event => {
+        if (confirmed) return;
+        event.preventDefault();
+        if (asking) return;
+        asking = true;
+        try {
+            const { isConfirmed } = await Swal.fire({
+                title: 'Keluar dari SAPA?',
+                text: 'Anda perlu masuk kembali untuk melanjutkan.',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: 'Ya, keluar',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#123775',
+                focusCancel: true,
+            });
+            if (isConfirmed) {
+                confirmed = true;
+                logoutForm.requestSubmit();
+                confirmed = false;
+            }
+        } finally {
+            asking = false;
+        }
+    });
+}
 
 const passwordToggle = document.querySelector('[data-password-toggle]');
 if (passwordToggle) {

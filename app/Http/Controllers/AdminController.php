@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Models\Employee;
 use App\Models\Role;
 use App\Models\OutsourcingCompany;
+use App\Support\OutsourcingHistory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -124,13 +125,16 @@ class AdminController extends Controller
                     'role' => $role,
                 ]);
 
-                Employee::create([
+                $profile = Employee::create([
                     'user_id' => $user->id,
                     'role_id' => $validated['role_id'] ?? null,
                     'work_email' => $validated['email'],
                     'status' => $status === Employee::OUTSOURCING_STATUS ? null : $status,
                     'outsourcing_company_id' => $this->outsourcingCompanyId($company),
                 ]);
+                if ($profile->outsourcing_company_id && $user->role === 'user') {
+                    OutsourcingHistory::change($user, $profile->outsourcing_company_id);
+                }
             });
 
             return redirect()->route('admin.index')->with('success', 'Akun SDM berhasil dibuat!');
@@ -172,6 +176,7 @@ class AdminController extends Controller
           'name' => 'nullable|string|max:255',
           'username' => ['sometimes', 'required', 'string', User::USERNAME_RULE, Rule::unique('users')->ignore($employee->user_id)],
           'system_role' => 'nullable|in:admin,supervisor,outsourcing,user',
+          'reactivate' => 'sometimes|accepted',
           'role_id' => ['nullable', Rule::exists('roles', 'id')->whereIn('name', Role::DIVISIONS)],
           'password' => 'nullable|min:8|confirmed',
           'work_email' => [
@@ -223,7 +228,7 @@ class AdminController extends Controller
 
         try {
             $previousPhoto = DB::transaction(function () use ($employee, $validated, $userUpdates, $role) {
-                $account = $userUpdates ? $employee->user()->lockForUpdate()->first() : null;
+                $account = $employee->user()->lockForUpdate()->first();
                 $current = Employee::lockForUpdate()->findOrFail($employee->id);
                 $previousPhoto = $current->photo;
                 if (($validated['status'] ?? null) === Employee::OUTSOURCING_STATUS) {
@@ -241,7 +246,14 @@ class AdminController extends Controller
                     if ($account->isDirty('email')) {
                         $account->email_verified_at = null;
                     }
+                    if (!empty($validated['reactivate']) && $account->disabled_at) {
+                        $account->disabled_at = null;
+                        \Illuminate\Support\Facades\Log::notice('account.reactivated', ['actor_id' => auth()->id(), 'user_id' => $account->id]);
+                    }
                     $account->save();
+                    if ($current->wasChanged('outsourcing_company_id') || $account->wasChanged('role')) {
+                        OutsourcingHistory::change($account, $current->outsourcing_company_id);
+                    }
                 }
 
                 return $previousPhoto;
@@ -269,13 +281,23 @@ class AdminController extends Controller
     public function destroy($id)
     {
         try {
-            $employee = Employee::findOrFail($id);
-            $user = $employee->user;
-
-            $employee->delete();
-            $user->delete();
+            $account = Employee::findOrFail($id)->user;
+            abort_unless($account && $account->role !== 'admin', 403);
+            DB::transaction(function () use ($account) {
+                $current = User::lockForUpdate()->findOrFail($account->id);
+                abort_if($current->role === 'admin', 403);
+                $current->forceFill([
+                    'disabled_at' => now(),
+                    'access_version' => \Illuminate\Support\Str::random(40),
+                    'remember_token' => \Illuminate\Support\Str::random(60),
+                ])->save();
+                $current->tokens()->delete();
+            });
+            \Illuminate\Support\Facades\Log::notice('account.disabled', ['actor_id' => auth()->id(), 'user_id' => $account->id]);
 
             return response()->json(['success' => true]);
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            throw $e;
         } catch (\Exception $e) {
             report($e);
             return response()->json(['success' => false, 'message' => 'Akun pegawai gagal dihapus.'], 500);

@@ -17,6 +17,9 @@ return [
     */
 
     'name' => env('APP_NAME', 'SAPA Kemenkum Babel'),
+    'creator_name' => env('APP_CREATOR_NAME', 'Fadhil Raihan'),
+    'creator_mark' => env('APP_CREATOR_MARK', 'FR'),
+    'admin_whatsapp' => env('ADMIN_SUPPORT_WHATSAPP'),
 
     'brand_description' => 'Sistem Absensi dan Pemantauan Aktivitas Pegawai Non-ASN Kanwil Kemenkum Babel',
 

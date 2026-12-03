@@ -8,11 +8,11 @@
         </div>
 
         <div class="overflow-x-auto">
-            <table data-mobile-pages class="w-full border-collapse text-left text-sm" id="tableSemuaPegawai">
+            <table data-dashboard-attendance data-mobile-pages class="w-full border-collapse text-left text-sm" id="tableSemuaPegawai">
                 <thead class="bg-gray-100 text-gray-700 text-xs uppercase font-extrabold tracking-wider">
                     <tr>
                         <th class="py-3 px-4">Pegawai</th>
-                        <th class="py-3 px-4">Role / Jabatan</th>
+                        <th class="py-3 px-4">Divisi</th>
                         <th class="py-3 px-4 text-center">Status Kehadiran</th>
                         <th class="py-3 px-4 text-center">Jam Masuk</th>
                         <th class="py-3 px-4 text-center">Jam Pulang</th>
@@ -26,7 +26,7 @@
                         @php
                             $isTelat = $item['is_late'] ?? ($item['attendance']->check_in_status === 'terlambat');
                         @endphp
-                        <tr class="pegawai-row hover:bg-gray-50 transition {{ $isTelat ? 'bg-amber-50/30' : '' }}" data-name="{{ mb_strtolower($item['employee']->user?->name ?? '') }}" data-role="{{ mb_strtolower($item['employee']->role?->name ?? '') }}">
+                        <tr data-division="{{ $item['employee']->role?->id ?? 'unassigned' }}" class="pegawai-row hover:bg-gray-50 transition {{ $isTelat ? 'bg-amber-50/30' : '' }}" data-name="{{ mb_strtolower($item['employee']->user?->name ?? '') }}" data-role="{{ mb_strtolower($item['employee']->role?->name ?? '') }}">
                             <td class="py-3.5 px-4 font-bold text-gray-900">
                                 <div class="flex items-center gap-2">
                                     <span>{{ $item['employee']->user->name }}</span>
@@ -88,7 +88,7 @@
 
                     {{-- Pegawai Sakit (Surat Dokter) --}}
                     @foreach($listSakit as $item)
-                        <tr class="pegawai-row hover:bg-gray-50 transition bg-pink-50/25" data-name="{{ mb_strtolower($item['employee']->user?->name ?? '') }}" data-role="{{ mb_strtolower($item['employee']->role?->name ?? '') }}">
+                        <tr data-division="{{ $item['employee']->role?->id ?? 'unassigned' }}" class="pegawai-row hover:bg-gray-50 transition bg-pink-50/25" data-name="{{ mb_strtolower($item['employee']->user?->name ?? '') }}" data-role="{{ mb_strtolower($item['employee']->role?->name ?? '') }}">
                             <td class="py-3.5 px-4 font-bold text-gray-900">
                                 <div class="flex items-center gap-2">
                                     <span>{{ $item['employee']->user->name }}</span>
@@ -124,7 +124,7 @@
 
                     {{-- Pegawai Izin & Cuti --}}
                     @foreach($listIzin as $item)
-                        <tr class="pegawai-row hover:bg-gray-50 transition bg-purple-50/25" data-name="{{ mb_strtolower($item['employee']->user?->name ?? '') }}" data-role="{{ mb_strtolower($item['employee']->role?->name ?? '') }}">
+                        <tr data-division="{{ $item['employee']->role?->id ?? 'unassigned' }}" class="pegawai-row hover:bg-gray-50 transition bg-purple-50/25" data-name="{{ mb_strtolower($item['employee']->user?->name ?? '') }}" data-role="{{ mb_strtolower($item['employee']->role?->name ?? '') }}">
                             <td class="py-3.5 px-4 font-bold text-gray-900">{{ $item['employee']->user->name }}</td>
                             <td class="py-3.5 px-4">
                                 <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-800">
@@ -155,7 +155,7 @@
 
                     {{-- Pegawai Tanpa Keterangan (Alpha) --}}
                     @foreach($listTanpaKeterangan as $item)
-                        <tr class="pegawai-row hover:bg-gray-50 transition bg-rose-50/20" data-name="{{ mb_strtolower($item['employee']->user?->name ?? '') }}" data-role="{{ mb_strtolower($item['employee']->role?->name ?? '') }}">
+                        <tr data-division="{{ $item['employee']->role?->id ?? 'unassigned' }}" class="pegawai-row hover:bg-gray-50 transition bg-rose-50/20" data-name="{{ mb_strtolower($item['employee']->user?->name ?? '') }}" data-role="{{ mb_strtolower($item['employee']->role?->name ?? '') }}">
                             <td class="py-3.5 px-4 font-bold text-gray-900">{{ $item['employee']->user->name }}</td>
                             <td class="py-3.5 px-4">
                                 <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-700">
@@ -188,9 +188,9 @@
                         <td colspan="7" class="py-12 text-center">
                             <div class="max-w-md mx-auto bg-gray-50 border border-gray-200 rounded-2xl p-6 shadow-sm">
                                 <svg class="size-10 mx-auto text-gray-400 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                <p id="noRowsText" class="text-xs font-bold text-gray-700">Tidak ada pegawai yang cocok dengan pencarian.</p>
+                                <p id="noRowsText" class="text-xs font-bold text-gray-700">Tidak ada pegawai yang cocok dengan filter.</p>
                                 <button type="button" onclick="resetPegawaiSearch()" class="mt-3 px-4 py-1.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white border-2 border-yellow-300 shadow transition inline-flex items-center gap-1.5 cursor-pointer">
-                                    Hapus pencarian
+                                    Hapus filter
                                 </button>
                             </div>
                         </td>

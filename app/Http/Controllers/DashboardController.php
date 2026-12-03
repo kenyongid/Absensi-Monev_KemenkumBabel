@@ -37,9 +37,13 @@ class DashboardController extends Controller
         $statsOnly = $request->expectsJson();
 
         // Ambil semua pegawai Non-ASN
-        $visibleEmployees = User::nonAsn()->visibleTo($user)->select('id');
+        $visibleEmployees = User::nonAsn()->visibleTo($user, $today)
+            ->when($today === $currentDate, fn ($query) => $query->where(
+                fn ($q) => $q->whereNull('disabled_at')
+                    ->orWhereHas('attendances', fn ($attendance) => $attendance->where('date', $today)->whereNotNull('check_in_time'))
+            ))->select('id');
         $employeeQuery = Employee::whereIn('user_id', $visibleEmployees);
-        $employees = $statsOnly ? $employeeQuery->get(['user_id']) : $employeeQuery->with(['user', 'role'])->get();
+        $employees = $statsOnly ? $employeeQuery->with('role')->get(['user_id', 'role_id']) : $employeeQuery->with(['user', 'role'])->get();
 
         // Ambil data absensi hari ini
         $attendancesToday = Attendance::where('date', $today)
@@ -48,7 +52,7 @@ class DashboardController extends Controller
             ->keyBy('user_id');
 
         // Ambil data izin/cuti yang disetujui dan aktif hari ini
-        $leavesToday = Administration::where('status', 'approved')
+        $leavesToday = \App\Support\OutsourcingHistory::records(Administration::where('status', 'approved'), $user, 'start_date', 'end_date')
             ->whereIn('user_id', $visibleEmployees)
             ->where('start_date', '<=', $today)
             ->where('end_date', '>=', $today)
@@ -95,7 +99,7 @@ class DashboardController extends Controller
                 } else {
                     $listTepatWaktu[] = $item;
                 }
-            } elseif (!$isDayOff) {
+            } elseif (!$isDayOff || ($emp->role?->name === 'Satpam' && ($att || $leave))) {
                 // Cek apakah Sakit atau Izin/Cuti
                 // Prioritas: attendance status sakit/izin lebih spesifik dari leave category
                 $attSakit = ($att && $att->status === 'sakit');
@@ -170,6 +174,8 @@ class DashboardController extends Controller
             'todayDate' => $today,
             'currentDate' => $currentDate,
             'roles' => Role::orderBy('name')->get(['id', 'name']),
+            'attendanceDivisions' => $employees->pluck('role')->filter()->unique('id')->sortBy('name'),
+            'hasUnassignedDivision' => $employees->contains(fn ($employee) => !$employee->role),
             'dayOffLabel' => $isDayOff ? $holidays->get($today, 'Libur akhir pekan') : null,
             'office' => OfficeSetting::getActive(),
             'stats' => $stats,
@@ -226,7 +232,7 @@ class DashboardController extends Controller
                 if ($empActivities->isNotEmpty()) {
                     $keterangan .= ' - Monev: ' . $empActivities->count() . ' kegiatan tercatat';
                 }
-            } elseif ($isDayOff) {
+            } elseif ($isDayOff && ($emp->role?->name !== 'Satpam' || !$leave)) {
                 $status = 'Libur Kerja';
                 $keterangan = $holidays->get($today, 'Libur akhir pekan');
             } elseif ($leave) {

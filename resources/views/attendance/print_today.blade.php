@@ -115,5 +115,6 @@
             <p class="text-gray-600">Pengelola Kepegawaian</p>
         </div>
     </div>
+    <x-layouts.creator-credit class="mt-6 block border-t border-gray-200 pt-2 text-right" />
 </body>
 </html>

@@ -6,11 +6,15 @@
     </button>
 </div>
 
+@if($employee->user?->disabled_at)
+    <button type="submit" name="reactivate" value="1" class="app-action app-action-secondary">Aktifkan kembali akun</button>
+@elseif($employee->user && $employee->user->role !== 'admin')
 <div class="border-t border-slate-200 pt-5">
     <button type="button" id="delete-employee" data-url="{{ route('admin.destroy', $employee->id, false) }}"
         data-name="{{ $employee->user?->name }}" data-return-url="{{ route('admin.index') }}"
         class="min-h-11 w-full rounded-lg border border-rose-200 px-4 py-2 text-sm font-semibold text-rose-800 hover:bg-rose-50 sm:w-auto">
-        Hapus akun pegawai
+        Nonaktifkan akun pegawai
     </button>
     <p id="employee-delete-feedback" class="mt-2 text-sm text-rose-700" role="status"></p>
 </div>
+@endif

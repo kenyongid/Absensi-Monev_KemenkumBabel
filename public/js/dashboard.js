@@ -5,27 +5,46 @@ function switchTab(tabId) {
     document.querySelectorAll('[data-dashboard-tab]').forEach(button => {
         button.setAttribute('aria-pressed', String(button.getAttribute('aria-controls') === tabId));
     });
+    document.getElementById('dashboard-division-filter').hidden = tabId === 'tab-monev';
 }
 
 function filterPegawaiSearch() {
-    const table = document.getElementById('tableSemuaPegawai');
     const search = document.getElementById('employeeSearchInput').value.toLowerCase().trim();
-    let matches = 0;
-    table.querySelectorAll('.pegawai-row').forEach(row => {
-        const found = row.dataset.name.includes(search) || row.dataset.role.includes(search);
-        row.style.display = found ? '' : 'none';
-        if (found) matches++;
+    const division = document.getElementById('dashboard-division').value;
+    document.querySelectorAll('[data-dashboard-attendance]').forEach(table => {
+        const searchTerm = table.id === 'tableSemuaPegawai' ? search : '';
+        const rows = table.querySelectorAll('tbody tr[data-division]');
+        let matches = 0;
+        rows.forEach(row => {
+            const found = (!division || row.dataset.division === division)
+                && (!searchTerm || row.dataset.name.includes(searchTerm) || row.dataset.role.includes(searchTerm));
+            row.hidden = !found;
+            if (found) matches++;
+        });
+
+        let empty = table.querySelector('#noRowsFoundSemua, [data-division-empty]');
+        if (!empty && rows.length && matches === 0) {
+            empty = table.tBodies[0].insertRow();
+            empty.dataset.divisionEmpty = '';
+            const cell = empty.insertCell();
+            cell.colSpan = table.tHead.rows[0].cells.length;
+            cell.className = 'py-8 text-center text-sm text-slate-600';
+            cell.textContent = 'Tidak ada pegawai di divisi ini untuk status yang dipilih.';
+        }
+        empty?.classList.toggle('hidden', matches > 0);
+        table.dispatchEvent(new Event('table-filtered'));
     });
-    document.getElementById('noRowsFoundSemua')?.classList.toggle('hidden', matches > 0);
-    table.dispatchEvent(new Event('table-filtered'));
 }
 
 function resetPegawaiSearch() {
     const search = document.getElementById('employeeSearchInput');
     search.value = '';
+    document.getElementById('dashboard-division').value = '';
     filterPegawaiSearch();
     search.focus();
 }
+
+document.getElementById('dashboard-division')?.addEventListener('change', filterPegawaiSearch);
 
 function showDashboardPhoto(src, title) {
     const modal = document.getElementById('dashPhotoModal');

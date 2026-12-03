@@ -77,7 +77,7 @@ class User extends Authenticatable
         return $query->where('role', 'user');
     }
 
-    public function scopeVisibleTo(\Illuminate\Database\Eloquent\Builder $query, User $viewer): \Illuminate\Database\Eloquent\Builder
+    public function scopeVisibleTo(\Illuminate\Database\Eloquent\Builder $query, User $viewer, ?string $date = null, ?string $end = null): \Illuminate\Database\Eloquent\Builder
     {
         if ($viewer->role !== 'outsourcing') {
             return $query;
@@ -86,6 +86,11 @@ class User extends Authenticatable
         $companyId = $viewer->employee?->outsourcing_company_id;
         if ($companyId === null) {
             return $query->whereRaw('1 = 0');
+        }
+        if ($date !== null) {
+            return $query->nonAsn()->whereExists(fn ($placement) => $placement->selectRaw('1')->from('outsourcing_placements')
+                ->whereColumn('outsourcing_placements.user_id', 'users.id')->where('outsourcing_company_id', $companyId)
+                ->where('starts_on', '<=', $end ?? $date)->where(fn ($q) => $q->whereNull('ends_before')->orWhere('ends_before', '>', $date)));
         }
 
         return $query->nonAsn()->whereHas('employee', fn ($employee) => $employee->where('outsourcing_company_id', $companyId));
@@ -127,11 +132,6 @@ class User extends Authenticatable
     public function employee()
     {
         return $this->hasOne(Employee::class);
-    }
-    public function projects()
-    {
-        return $this->belongsToMany('App\\Models\\Project', 'project_employees', 'user_id', 'project_id')
-                    ->withPivot('role'); // Include any other pivot data you need
     }
     public function administrations()
     {

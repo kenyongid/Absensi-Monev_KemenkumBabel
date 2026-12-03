@@ -6,7 +6,7 @@
                 <i class="fa-solid fa-bars" aria-hidden="true"></i>
             </button>
             <div class="app-brand">
-                <img src="{{ asset('kemenkum.png') }}" alt="" width="34" height="34">
+                <img src="{{ asset('kemenkum-ui.webp') }}" alt="" width="34" height="34">
                 <div class="app-brand-text">
                     <strong>{{ config('app.name') }}</strong>
                 </div>

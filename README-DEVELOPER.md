@@ -1,0 +1,56 @@
+# Panduan Developer SAPA
+
+Baca [README utama](README.md) untuk prasyarat, langkah instalasi, dan hak akses aplikasi. Panduan ini membantu tim unit lain menemukan kode yang perlu diubah dan menguji dampaknya.
+
+## Mulai dari fitur yang akan diubah
+
+| Fitur | Titik masuk backend | Tampilan dan aset |
+| --- | --- | --- |
+| Login, OTP, dan reset kata sandi | [AuthController](app/Http/Controllers/AuthController.php), [PasswordResetController](app/Http/Controllers/PasswordResetController.php), [RequireEmailOtp](app/Http/Middleware/RequireEmailOtp.php) | [Form autentikasi](resources/views/auth), [layout autentikasi](resources/views/components/layouts/auth.blade.php), [CSS autentikasi](resources/css/login.css) |
+| Dashboard pemantauan | [DashboardController](app/Http/Controllers/DashboardController.php) | [Halaman dashboard](resources/views/dashboard.blade.php), [partials](resources/views/dashboard), [skrip](public/js/dashboard.js) |
+| Presensi harian dan Monev | [AttendanceController](app/Http/Controllers/AttendanceController.php), [WorkCalendar](app/Support/WorkCalendar.php), [SecurityShift](app/Support/SecurityShift.php) | [Presensi harian](resources/views/attendance/daily), [GPS dan presensi](public/js/attendance-daily.js), [kamera Monev](public/js/monev-camera.js) |
+| Rekap dan cetak presensi–Monev | [AttendanceRecapController](app/Http/Controllers/AttendanceRecapController.php), [ReportVerification](app/Support/ReportVerification.php) | [Rekap](resources/views/attendance/recap.blade.php), [partials rekap](resources/views/attendance/recap), [cetak](resources/views/attendance/print.blade.php) |
+| Pengaturan presensi dan hari libur | [AttendanceSettingsController](app/Http/Controllers/AttendanceSettingsController.php) | [Pengaturan](resources/views/attendance/settings.blade.php), [kalender](resources/views/attendance/daily/calendar.blade.php) |
+| Izin, cuti, dan peninjauan | [AdministrationController](app/Http/Controllers/AdministrationController.php), [LeaveSubmitted](app/Notifications/LeaveSubmitted.php) | [Form, daftar, dan cetak](resources/views/administration), [dialog peninjauan](public/js/administration.js) |
+| Akun, profil, dan penempatan | [AdminController](app/Http/Controllers/AdminController.php), [UserController](app/Http/Controllers/UserController.php), [OutsourcingHistory](app/Support/OutsourcingHistory.php) | [Data pegawai](resources/views/admin), [profil](resources/views/users/show.blade.php) |
+| Akses foto dan lampiran | [PhotoPreviewController](app/Http/Controllers/PhotoPreviewController.php), [konfigurasi penyimpanan](config/filesystems.php) | Gunakan rute bernama photo.preview dari Blade atau URL yang diberikan server. |
+
+Untuk menelusuri sebuah tombol, mulai dari rute bernama di Blade. Cari nama tersebut di [routes/web.php](routes/web.php), ikuti controller yang ditautkan, lalu periksa middleware dan query yang menentukan cakupan data. Jalankan **php artisan route:list -v** untuk melihat rute dan middleware terdaftar.
+
+## Aturan penempatan dan perubahan file
+
+- **Rute dan controller** — Definisikan URL, metode HTTP, nama rute, dan middleware di routes/web.php. Tempatkan validasi serta penyusunan respons di controller fitur terkait. Saat memindahkan metode, pertahankan nama rute, metode HTTP, parameter, serta bentuk respons yang dipakai Blade dan JavaScript.
+- **Model, aturan bersama, dan migrasi** — Simpan relasi dan scope di app/Models. Tempatkan aturan yang dipakai lintas fitur seperti kalender, shift, dan cakupan perusahaan di app/Support. Tambahkan migrasi baru saat skema berubah. Riwayat migrasi lama membantu keduanya, instalasi baru dan pembaruan instalasi lama.
+- **Blade dan CSS** — Simpan halaman di resources/views/<fitur>. Gunakan partial saat suatu subbagian punya tanggung jawab yang jelas. Gunakan resources/views/components/layouts untuk komponen lintas fitur. Tempatkan CSS kerangka di layout.css, komponen umum di components.css, dan form autentikasi di login.css.
+- **JavaScript** — resources/js/app.js adalah entry point Vite, layout.js menangani interaksi bersama, dan public/js memuat skrip yang dipanggil halaman tertentu. Untuk skrip per halaman, periksa tag script di Blade, pertahankan urutan defer bila ada dependensi, dan gunakan data-* untuk mengirim konfigurasi dari server.
+- **Aset dan konfigurasi** — Ubah sumber di resources, lalu bangun ulang artefak public/build. Perbarui .env.example saat menambah variabel konfigurasi. Simpan kredensial, token, dan data pegawai di lingkungan masing-masing.
+- **Sebelum menghapus file** — Cari nama kelas, nama rute, alias, nama view, dan path aset. Periksa registrasi provider, middleware, entry point Vite, pemanggilan Blade dinamis, seeder, atau job lama. Kode Task/Project lama telah dibersihkan. Migrasi historis dan tabelnya dipertahankan.
+
+## Aturan bisnis dan akses yang perlu dijaga
+
+- Pegawai memproses data sendiri. Admin dan Kabag mendapat aksi peninjauan. Outsourcing memiliki akses baca dan cakupan historis berdasarkan perusahaan. Terapkan pembatasan pada query atau controller, termasuk permintaan langsung ke URL, file, dan laporan.
+- Gunakan zona waktu Asia/Jakarta dan WorkCalendar untuk jadwal. Periksa aturan Satpam saat mengubah presensi atau cuti. Pengajuan cuti tahunan yang pending dan disetujui dihitung terhadap 24 hari kerja pada masing-masing tahun kalender. Saat menyimpan, memperbarui, atau menyetujui, pertahankan transaksi dan kunci baris pengguna yang menyelaraskan kuota dengan presensi.
+- Foto dan lampiran disimpan di disk employee-files dengan root storage/app/employee-files. Rute photo.preview menangani otorisasi akses. Direktori tersebut harus tetap berada di luar direktori web public.
+- Admin wajib OTP email. Kabag juga wajib jika AUTH_STAFF_EMAIL_VERIFICATION aktif. Saat mengubah login, uji kredensial salah, akun nonaktif, OTP salah atau kedaluwarsa, dan pengalihan sesuai peran.
+- Atur APP_URL ke origin publik ber-HTTPS pada produksi agar tautan reset mengarah ke domain yang benar. Atur APP_DEBUG=false dan SESSION_SECURE_COOKIE=true untuk produksi HTTPS. ADMIN_SUPPORT_WHATSAPP adalah nomor dukungan publik berkode negara yang ditampilkan pada footer.
+
+## Data dan email untuk pengujian lokal
+
+Gunakan database khusus pengembangan. **php artisan db:seed** menyiapkan data contoh lokal. Login dengan kata sandi demo diblokir secara default. Gunakan **php artisan security:reset-password EMAIL_AKUN** di terminal privat untuk menetapkan kata sandi lokal dan **php artisan security:demo-passwords** untuk mengaudit kata sandi demo.
+
+Untuk alur email lokal, gunakan Mailpit atau mailer uji. Dengan Mailpit, sesuaikan MAIL_HOST dan MAIL_PORT sesuai alamat yang bisa dicapai proses PHP, lalu buka inbox Mailpit untuk OTP dan tautan reset. Untuk produksi, masukkan pengaturan SMTP dan pengirim resmi di .env. Jalankan **php artisan config:clear** setelah mengubah konfigurasi pada lingkungan pengembangan yang sebelumnya memakai cache konfigurasi.
+
+## Verifikasi sebelum digabungkan
+
+~~~powershell
+php artisan test
+php artisan route:list -v
+php artisan view:cache
+php artisan view:clear
+npm run build
+git diff --check
+~~~
+
+Untuk perubahan presensi atau Monev, cek lokasi, kamera depan dan belakang, dan satu alur kirim dari HP melalui HTTPS. Untuk rekap, cek hasil kosong, filter, cetak, dan hak akses lintas akun. Untuk izin, cek hari kerja ke-24 dan ke-25, lintas tahun, persetujuan, penolakan, serta pemulihan kuota. Gunakan akun pengujian dan mailer uji saat mencoba notifikasi.
+
+Dalam catatan perubahan, tulis fitur yang diubah, migrasi atau konfigurasi yang diperlukan, serta hasil uji yang betul-betul dijalankan.

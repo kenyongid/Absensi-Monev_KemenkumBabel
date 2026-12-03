@@ -1,0 +1,196 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Attendance;
+use App\Models\Employee;
+use App\Models\MonevActivity;
+use App\Models\OfficeSetting;
+use App\Models\Role;
+use App\Models\User;
+use App\Support\OutsourcingHistory;
+use App\Support\WorkCalendar;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+
+class AttendanceRecapController extends Controller
+{
+    public function __construct()
+    {
+        $this->middleware('auth');
+    }
+
+    public function recap(Request $request)
+    {
+        $viewer = $request->user();
+        $period = $this->recapPeriod($request);
+        $statsQuery = $this->recapQuery(new Attendance, $period, $viewer);
+        $attendanceQuery = (clone $statsQuery)
+            ->when($period['statusFilter'], fn ($query, $status) => $query->where('status', $status));
+        $activityQuery = $this->recapQuery(new MonevActivity, $period, $viewer);
+        $days = (clone $attendanceQuery)->toBase()->select('date', 'user_id')->distinct();
+        if (!$period['statusFilter']) {
+            $days->union((clone $activityQuery)->toBase()->select('date', 'user_id'));
+        }
+
+        $rows = DB::query()->fromSub($days, 'recap_days')->orderByDesc('date')->orderBy('user_id')->paginate(15);
+        $userIds = $rows->pluck('user_id')->unique();
+        $dates = $rows->pluck('date')->unique();
+        $attendances = $attendanceQuery->with('user.employee.role')->whereIn('user_id', $userIds)->whereIn('date', $dates)->get();
+        $activities = (clone $activityQuery)->with('user.employee.role')->whereIn('user_id', $userIds)->whereIn('date', $dates)
+            ->orderBy('time')->orderBy('id')->get();
+        $rows->setCollection($this->recapRows($rows->getCollection(), $attendances, $activities));
+
+        $totalRecords = (clone $statsQuery)->count();
+        $totalHadir = (clone $statsQuery)->whereIn('status', ['hadir', 'terlambat'])->count();
+        $totalTepatWaktu = (clone $statsQuery)->where('check_in_status', 'tepat_waktu')->count();
+        $totalTerlambat = (clone $statsQuery)->where('check_in_status', 'terlambat')->count();
+        $totalIzin = (clone $statsQuery)->where('status', 'izin')->count();
+        $totalSakit = (clone $statsQuery)->where('status', 'sakit')->count();
+
+        $employees = $period['canManageAll'] ? User::nonAsn()->visibleTo($viewer, $period['startDate'], $period['endDate'])->with('employee.role')->orderBy('name')->get() : collect();
+
+        return view('attendance.recap', [
+            ...$period,
+            'title' => 'Rekapan Absensi & Monev Non-ASN',
+            'active' => 'attendance_recap',
+            'rows' => $rows,
+            'employees' => $employees,
+            'stats' => [
+                'total' => $totalRecords,
+                'hadir' => $totalHadir,
+                'tepat_waktu' => $totalTepatWaktu,
+                'terlambat' => $totalTerlambat,
+                'izin' => $totalIzin,
+                'sakit' => $totalSakit,
+                'monev' => $activityQuery->count(),
+            ],
+        ]);
+    }
+
+    /**
+     * Cetak Rekapan Absensi (Print View)
+     */
+    public function printRecap(Request $request)
+    {
+        $viewer = $request->user();
+        $period = $this->recapPeriod($request, allowYearly: true);
+        $roleId = $period['canManageAll']
+            ? $request->validate(['role_id' => 'nullable|integer|exists:roles,id'])['role_id'] ?? null
+            : null;
+        $selectedRole = $roleId ? Role::find($roleId) : null;
+        $employeesInRole = Employee::select('user_id')->where('role_id', $roleId);
+        $targetUser = $period['selectedUserId'] ? User::nonAsn()->visibleTo($viewer, $period['startDate'], $period['endDate'])->with('employee.role')->find($period['selectedUserId']) : null;
+        if ($viewer->role === 'outsourcing' && $period['selectedUserId']) {
+            abort_unless($targetUser, 404);
+        }
+        $attendances = $this->recapQuery(new Attendance, $period, $viewer)->with('user')
+            ->when($roleId, fn ($query) => $query->whereIn('user_id', $employeesInRole))
+            ->when($period['statusFilter'], fn ($query, $status) => $query->where('status', $status))
+            ->orderBy('date')->orderBy('id')->get();
+        $activities = $this->recapQuery(new MonevActivity, $period, $viewer)->with('user')
+            ->when($roleId, fn ($query) => $query->whereIn('user_id', $employeesInRole))
+            ->orderBy('date')->orderBy('time')->orderBy('id')->get();
+        $key = fn ($item) => $item->user_id . '_' . $item->date->toDateString();
+        $days = $attendances->toBase();
+        if ($period['statusFilter']) {
+            $attendanceDays = $days->keyBy($key);
+            $activities = $activities->filter(fn ($item) => $attendanceDays->has($key($item)));
+        } else {
+            $days = $days->concat($activities)->unique($key);
+        }
+        $rows = $this->recapRows($days->sortBy([
+            ['date', 'asc'], ['user_id', 'asc'],
+        ])->values(), $attendances, $activities);
+        $office = OfficeSetting::getActive();
+
+        return view('attendance.print', [
+            ...$period,
+            'title' => $period['yearly'] ? 'Cetak Rekap Tahunan Kehadiran & Monev' : 'Cetak Rekap Bulanan Kehadiran & Monev',
+            'rows' => $rows,
+            'office' => $office,
+            'targetUser' => $targetUser,
+            'selectedRole' => $selectedRole,
+            ...\App\Support\ReportVerification::make('recap', 120),
+        ]);
+    }
+
+    private function recapRows(\Illuminate\Support\Collection $days, \Illuminate\Support\Collection $attendances, \Illuminate\Support\Collection $activities): \Illuminate\Support\Collection
+    {
+        $dayKey = fn ($item) => $item->user_id . '_' . Carbon::parse($item->date)->toDateString();
+        $attendanceByDay = $attendances->keyBy($dayKey);
+        $activitiesByDay = $activities->groupBy($dayKey);
+
+        return $days->map(function ($day) use ($dayKey, $attendanceByDay, $activitiesByDay) {
+            $key = $dayKey($day);
+            $attendance = $attendanceByDay->get($key);
+            $activities = $activitiesByDay->get($key, collect());
+            if ($attendance && ($attendance->monev_activity || $attendance->monev_obstacle || $attendance->activity_photos)) {
+                $activities = $activities->concat([(object) [
+                    'time' => null,
+                    'activity_description' => $attendance->monev_activity,
+                    'obstacle' => $attendance->monev_obstacle,
+                    'photos' => $attendance->activity_photos,
+                ]]);
+            }
+
+            return [
+                'date' => Carbon::parse($day->date),
+                'user' => $attendance?->user ?? $activities->first()?->user,
+                'attendance' => $attendance,
+                'activities' => $activities,
+            ];
+        });
+    }
+
+    private function recapPeriod(Request $request, bool $allowYearly = false): array
+    {
+        $validated = $request->validate([
+            'month' => ['nullable', Rule::in($allowYearly ? [...range(1, 12), 'all'] : range(1, 12))],
+            'year' => 'nullable|integer|between:1900,9998',
+            'user_id' => 'nullable|integer|min:1',
+            'status' => 'nullable|in:hadir,terlambat,izin,sakit',
+        ]);
+        $now = Carbon::now(WorkCalendar::TIMEZONE);
+        $yearly = ($validated['month'] ?? null) === 'all';
+        $month = $yearly ? null : (int) ($validated['month'] ?? $now->month);
+        $year = (int) ($validated['year'] ?? $now->year);
+        $start = Carbon::create($year, $month ?? 1, 1, 0, 0, 0, WorkCalendar::TIMEZONE);
+        $end = $yearly ? $start->copy()->endOfYear() : $start->copy()->endOfMonth();
+        $holidays = WorkCalendar::holidays($start, $end);
+        $daysOff = [];
+        for ($date = $start->copy(); $date->lte($end); $date->addDay()) {
+            if (WorkCalendar::isDayOff(WorkCalendar::schedule($date, $holidays))) {
+                $daysOff[] = $date->toDateString();
+            }
+        }
+        $user = $request->user();
+        $canManageAll = $user->canMonitorAttendance();
+
+        return [
+            'month' => $month,
+            'year' => $year,
+            'yearly' => $yearly,
+            'monthName' => $yearly ? 'Januari–Desember ' . $year : $start->locale('id')->translatedFormat('F Y'),
+            'startDate' => $start->toDateString(),
+            'endDate' => $end->toDateString(),
+            'daysOff' => $daysOff,
+            'canManageAll' => $canManageAll,
+            'selectedUserId' => $canManageAll ? ($validated['user_id'] ?? null) : $user->id,
+            'statusFilter' => $validated['status'] ?? null,
+        ];
+    }
+
+    private function recapQuery(Attendance|MonevActivity $model, array $period, User $viewer): \Illuminate\Database\Eloquent\Builder
+    {
+        return OutsourcingHistory::records($model->newQuery(), $viewer)
+            ->whereIn('user_id', User::nonAsn()->select('id'))
+            ->when($model instanceof Attendance, fn ($query) => $query->where(
+                fn ($query) => $query->where('status', '!=', 'alpha')->orWhereNotIn('date', $period['daysOff'])
+            ))
+            ->whereBetween('date', [$period['startDate'], $period['endDate']])
+            ->when($period['selectedUserId'], fn ($query, $userId) => $query->where('user_id', $userId));
+    }
+}

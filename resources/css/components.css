@@ -9,8 +9,9 @@
     display: flex;
     flex-wrap: wrap;
     gap: .4rem;
-    margin-bottom: .8rem;
 }
+.dashboard-table-filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem 1rem; margin-bottom: .8rem; }
+.dashboard-table-filters [hidden] { display: none; }
 .dashboard-tabs button {
     padding: .4rem .75rem;
     border: 1px solid #a6bddc;
@@ -57,6 +58,46 @@
 }
 .app-content .table-filter:focus-visible { outline: 2px solid var(--brand-blue-hover); outline-offset: 2px; }
 
+.app-intro:not([hidden]) {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+    background: rgb(16 41 79 / .08);
+    pointer-events: none;
+}
+.app-intro-card {
+    display: grid;
+    justify-items: center;
+    gap: .75rem;
+    padding: 1rem 1.5rem;
+    border: 1px solid #d9e0eb;
+    border-radius: 1rem;
+    background: rgb(255 255 255 / .86);
+    color: #10294f;
+    box-shadow: 0 12px 32px rgb(16 41 79 / .18);
+    font-size: clamp(1.25rem, 5vw, 1.65rem);
+    font-weight: 750;
+}
+.app-intro-card img {
+    object-fit: contain;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .app-intro-card { animation: app-intro-fade .65s ease-out both; }
+    .app-intro-card img { animation: app-intro-bounce .35s ease-out; }
+    @keyframes app-intro-fade {
+        0%, 75% { opacity: 1; }
+        100% { opacity: 0; }
+    }
+    @keyframes app-intro-bounce {
+        0%, 100% { transform: translateY(0); }
+        45% { transform: translateY(-.55rem) rotate(-5deg); }
+        74% { transform: translateY(-.15rem) rotate(3deg); }
+    }
+}
+
 .app-action, .table-pages button {
     display: inline-flex;
     align-items: center;
@@ -95,6 +136,16 @@
 :is(.app-action, .table-pages button, .login-submit):hover:not(:disabled) { background: var(--brand-blue-hover); color: #fff; }
 :is(a, button).app-action-secondary { color: var(--brand-blue); background: #fff; border-color: #aabbd3; }
 .app-action-secondary:hover:not(:disabled) { background: #eaf1fb; color: var(--brand-blue); }
+button.app-action.app-action-danger {
+    gap: .375rem;
+    background: #a61942;
+    border-color: #a61942;
+    color: #fff;
+}
+button.app-action.app-action-danger:hover:not(:disabled) {
+    background: #831335;
+    border-color: #831335;
+}
 .btn-colorful { font-weight: 650; }
 button:disabled { cursor: not-allowed; opacity: .65; }
 :is(button, a, summary, [role="button"]):focus-visible {

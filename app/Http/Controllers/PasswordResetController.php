@@ -24,6 +24,7 @@ class PasswordResetController extends Controller
     public function sendLink(Request $request)
     {
         $credentials = $request->validate(['email' => 'required|email|max:255']);
+        $credentials['disabled_at'] = null;
         $broker = Password::broker();
         try {
             $broker->sendResetLink($credentials, function (User $user, string $token) use ($broker) {
@@ -74,7 +75,7 @@ class PasswordResetController extends Controller
         ]);
 
         $updated = DB::transaction(function () use ($data) {
-            $account = User::where('email', $data['email'])->lockForUpdate()->first();
+            $account = User::where('email', $data['email'])->whereNull('disabled_at')->lockForUpdate()->first();
             if (!$account) {
                 return null;
             }

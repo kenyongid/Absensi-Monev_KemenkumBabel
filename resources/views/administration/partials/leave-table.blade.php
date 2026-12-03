@@ -146,13 +146,13 @@
 
                                     <button type="button" onclick="openRejectModal(this.dataset.rejectUrl)"
                                         data-reject-url="{{ route('administration.reject', $item->id, false) }}" aria-haspopup="dialog"
-                                        class="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-800 hover:border-rose-300 hover:bg-rose-100">
+                                        class="app-action app-action-danger">
                                         <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                                         Tolak
                                     </button>
                                 @endif
 
-                                @if($item->status === 'pending' && ($item->user_id === auth()->id() || auth()->user()->role === 'admin'))
+                                @if($item->status === 'pending' && $item->user_id === auth()->id() && auth()->user()->canSubmitAttendance())
                                     <a href="{{ route('administration.edit', $item->id) }}" class="p-1.5 text-gray-500 hover:text-blue-600 transition" title="Edit">
                                         <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />

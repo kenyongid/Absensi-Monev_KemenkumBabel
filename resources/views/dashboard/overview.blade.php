@@ -41,9 +41,9 @@
                 value="{{ substr($todayDate, 0, 4) }}" required>
         </div>
         <div class="dashboard-print-role">
-            <label for="dashboard-print-role">Jabatan</label>
+            <label for="dashboard-print-role">Divisi</label>
             <select id="dashboard-print-role" name="role_id">
-                <option value="">Semua jabatan</option>
+                <option value="">Semua divisi</option>
                 @foreach($roles as $role)
                     <option value="{{ $role->id }}">{{ $role->name }}</option>
                 @endforeach
