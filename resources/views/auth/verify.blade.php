@@ -1,7 +1,7 @@
 <x-layouts.auth :title="$title" :compact="true">
         <h1 id="auth-title">Verifikasi masuk admin</h1>
         <p class="login-description">Masukkan kode enam digit yang dikirim ke email akun. Kode berlaku lima menit.</p>
-        <form method="POST" action="{{ route('login.verify.submit') }}" data-submit-message="Memverifikasi kode…">
+        <form method="POST" action="{{ route('login.verify.submit') }}" data-submit-message="Memverifikasi kode…" data-login-sound>
             @csrf
             <label for="code" class="block font-semibold">Kode verifikasi</label>
             <input id="code" name="code" required inputmode="numeric" autocomplete="one-time-code"

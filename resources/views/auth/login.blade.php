@@ -1,7 +1,7 @@
 <x-layouts.auth :title="$title">
     <h1 id="auth-title">Masuk ke SAPA</h1>
 
-    <form method="POST" action="{{ route('authenticate') }}" id="login-form" data-submit-message="Sedang masuk…">
+    <form method="POST" action="{{ route('authenticate') }}" id="login-form" data-submit-message="Sedang masuk…" data-login-sound>
         @csrf
         @if(session('status'))
             <p class="text-sm text-emerald-800" role="status">{{ session('status') }}</p>

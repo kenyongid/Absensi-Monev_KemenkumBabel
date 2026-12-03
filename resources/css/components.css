@@ -85,7 +85,7 @@
     object-fit: contain;
 }
 @media (prefers-reduced-motion: no-preference) {
-    .app-intro-card { animation: app-intro-fade .65s ease-out both; }
+    .app-intro-card { animation: app-intro-fade 1s ease-out both; }
     .app-intro-card img { animation: app-intro-bounce .35s ease-out; }
     @keyframes app-intro-fade {
         0%, 75% { opacity: 1; }
@@ -136,6 +136,7 @@
 :is(.app-action, .table-pages button, .login-submit):hover:not(:disabled) { background: var(--brand-blue-hover); color: #fff; }
 :is(a, button).app-action-secondary { color: var(--brand-blue); background: #fff; border-color: #aabbd3; }
 .app-action-secondary:hover:not(:disabled) { background: #eaf1fb; color: var(--brand-blue); }
+.swal2-actions.app-logout-actions { gap: .65rem; }
 button.app-action.app-action-danger {
     gap: .375rem;
     background: #a61942;

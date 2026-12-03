@@ -41,6 +41,8 @@
                 </div>
             </div>
         </div>
+    @elseif(!$canCheckIn)
+        <p class="rounded-lg bg-blue-50 p-3 text-sm text-blue-900">Absen masuk dibuka pukul {{ $checkInStartTime }} WIB. Muat ulang halaman setelah jam buka.</p>
     @else
         {{-- Form Absen Masuk Kamera --}}
         <div class="space-y-4">

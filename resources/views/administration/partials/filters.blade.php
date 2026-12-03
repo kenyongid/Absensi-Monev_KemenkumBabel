@@ -11,7 +11,7 @@
         <div>
             <select name="leave_category"
                 class="text-gray-700 font-medium rounded-lg py-1.5 px-3 text-xs border border-gray-300 outline-none bg-gray-50 focus:ring-1 focus:ring-blue-500"
-                onchange="this.form.submit()">
+                onchange="this.form.requestSubmit()">
                 <option value="">Semua Kategori Izin</option>
                 @foreach ($categories as $key => $label)
                     <option value="{{ $key }}" {{ request('leave_category') === $key ? 'selected' : '' }}>
@@ -26,7 +26,7 @@
         <div>
             <select name="status"
                 class="text-gray-700 font-medium rounded-lg py-1.5 px-3 text-xs border border-gray-300 outline-none bg-gray-50 focus:ring-1 focus:ring-blue-500"
-                onchange="this.form.submit()">
+                onchange="this.form.requestSubmit()">
                 <option value="">Semua Status Approval</option>
                 <option value="pending" {{ request('status') === 'pending' ? 'selected' : '' }}>Pending (Menunggu)</option>
                 <option value="approved" {{ request('status') === 'approved' ? 'selected' : '' }}>Disetujui</option>
@@ -37,7 +37,7 @@
         {{-- Filter Pegawai (Admin Only) --}}
         @if(auth()->user()->role === 'admin')
             <div>
-                <select name="user_id" class="text-gray-700 font-medium rounded-lg py-1.5 px-3 text-xs border border-gray-300 outline-none bg-gray-50 focus:ring-1 focus:ring-blue-500" onchange="this.form.submit()">
+                <select name="user_id" class="text-gray-700 font-medium rounded-lg py-1.5 px-3 text-xs border border-gray-300 outline-none bg-gray-50 focus:ring-1 focus:ring-blue-500" onchange="this.form.requestSubmit()">
                     <option value="">Semua Pegawai Non-ASN</option>
                     @foreach(\App\Models\User::with('employee.role')->get() as $u)
                         <option value="{{ $u->id }}" {{ request('user_id') == $u->id ? 'selected' : '' }}>

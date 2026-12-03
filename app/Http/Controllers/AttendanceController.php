@@ -20,7 +20,6 @@ use Illuminate\Validation\ValidationException;
 
 class AttendanceController extends Controller
 {
-    private const CHECK_OUT_START_TIME = '16:00';
     private const MONEV_CLOSING_TIME = '15:30';
     private const MIN_CHECKOUT_ACTIVITIES = 5;
 
@@ -58,6 +57,7 @@ class AttendanceController extends Controller
             $attendance = $checkoutAttendance;
         }
         $checkoutOpensAt = $this->checkoutOpensAt($checkoutAttendance, $now, $office);
+        $checkinOpensAt = $this->checkinOpensAt($now, $office);
 
         // Ambil semua entri kegiatan monev hari ini
         if ($user->canMonitorAttendance()) {
@@ -112,6 +112,8 @@ class AttendanceController extends Controller
             'canSubmitMonev' => $canSubmitMonev,
             'securityShifts' => $isSecurity ? SecurityShift::SCHEDULE : [],
             'checkoutAttendance' => $checkoutAttendance,
+            'canCheckIn' => $isSecurity || $now->gte($checkinOpensAt),
+            'checkInStartTime' => $checkinOpensAt->format('H:i'),
             'canCheckOut' => $now->gte($checkoutOpensAt),
             'checkOutStartTime' => $checkoutOpensAt->format('H:i'),
             'monevDate' => $monevDate,
@@ -158,6 +160,12 @@ class AttendanceController extends Controller
 
         $today = ($shiftStart ?? $now)->toDateString();
         $office = OfficeSetting::getActive();
+        $checkinOpensAt = $this->checkinOpensAt($now, $office);
+        if (!$isSecurity && $now->lt($checkinOpensAt)) {
+            throw ValidationException::withMessages([
+                'check_in_start' => 'Absen masuk dibuka mulai pukul ' . $checkinOpensAt->format('H:i') . ' WIB.',
+            ]);
+        }
 
         // Cek apakah sudah absen masuk hari ini
         $existing = Attendance::where('user_id', $user->id)->whereDate('date', $today)->first();
@@ -417,11 +425,16 @@ class AttendanceController extends Controller
             ->first();
     }
 
+    private function checkinOpensAt(Carbon $now, OfficeSetting $office): Carbon
+    {
+        return $now->copy()->setTimeFromTimeString($office->check_in_start);
+    }
+
     private function checkoutOpensAt(?Attendance $attendance, Carbon $now, OfficeSetting $office): Carbon
     {
         $shift = $attendance?->shift;
         if (!isset(SecurityShift::SCHEDULE[$shift])) {
-            return $now->copy()->setTimeFromTimeString(max(self::CHECK_OUT_START_TIME, $office->check_out_start));
+            return $now->copy()->setTimeFromTimeString($office->check_out_start);
         }
 
         $date = Carbon::parse($attendance->date->toDateString(), $now->timezone);

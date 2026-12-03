@@ -211,15 +211,20 @@ class AdministrationController extends Controller
             'attachment.max' => 'Ukuran berkas lampiran maksimal 3MB.',
         ]);
 
+        $attachmentPath = null;
         try {
             DB::beginTransaction();
             $user = User::lockForUpdate()->findOrFail($request->user()->id);
             $dates = $this->leaveWorkDates($validated['start_date'], $validated['end_date'], $user);
             $this->validateAnnualLeaveQuota($user, $validated['leave_category'], $dates);
 
-            $attachmentPath = null;
             if ($request->hasFile('attachment')) {
                 $attachmentPath = $request->file('attachment')->store('leave_attachments', 'employee-files');
+                if ($attachmentPath === false) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'attachment' => 'Lampiran gagal disimpan. Silakan unggah ulang dan coba lagi.',
+                    ]);
+                }
             }
 
             $administration = new Administration();
@@ -243,6 +248,9 @@ class AdministrationController extends Controller
             throw $e;
         } catch (\Exception $e) {
             DB::rollBack();
+            if ($attachmentPath) {
+                Storage::disk('employee-files')->delete($attachmentPath);
+            }
             Log::error('Error saving leave submission: ' . $e->getMessage());
 
             notify()->error('Pengajuan izin gagal disimpan.', 'Error');

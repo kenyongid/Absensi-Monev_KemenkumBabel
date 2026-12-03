@@ -4,7 +4,7 @@ const appIntro = document.querySelector('[data-app-intro]');
 if (appIntro) {
     const dismissIntro = () => { appIntro.hidden = true; };
     appIntro.hidden = false;
-    setTimeout(dismissIntro, 650);
+    setTimeout(dismissIntro, 1000);
     for (const event of ['pointerdown', 'keydown', 'submit']) {
         document.addEventListener(event, dismissIntro, { once: true });
     }
@@ -27,7 +27,12 @@ if (logoutForm) {
                 showCancelButton: true,
                 confirmButtonText: 'Ya, keluar',
                 cancelButtonText: 'Batal',
-                confirmButtonColor: '#123775',
+                buttonsStyling: false,
+                customClass: {
+                    confirmButton: 'app-action',
+                    cancelButton: 'app-action app-action-secondary',
+                    actions: 'app-logout-actions',
+                },
                 focusCancel: true,
             });
             if (isConfirmed) {
@@ -62,18 +67,41 @@ if (submitProgress) {
     let pendingForm;
     let recoveryTimer;
 
-    function clearSubmitProgress() {
+    function clearProgress() {
         clearTimeout(recoveryTimer);
         pendingForm?.removeAttribute('aria-busy');
         pendingForm = null;
         submitProgress.hidden = true;
     }
 
+    function showProgress(message) {
+        clearTimeout(recoveryTimer);
+        progressLabel.textContent = message;
+        submitProgress.hidden = false;
+        recoveryTimer = setTimeout(clearProgress, 45_000);
+    }
+
+    document.addEventListener('click', event => {
+        if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        const link = event.target.closest?.('a[href]');
+        if (!link || link.getAttribute('href').startsWith('#') || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
+        const destination = new URL(link.href, location.href);
+        if (destination.origin !== location.origin || !['http:', 'https:'].includes(destination.protocol)) return;
+        if (destination.pathname === location.pathname && destination.search === location.search && destination.hash) return;
+
+        showProgress('Membuka halaman…');
+    });
+
     document.addEventListener('submit', event => {
         const form = event.target;
         const method = event.submitter?.getAttribute('formmethod') || form.method;
         const target = event.submitter?.getAttribute('formtarget') || form.target;
-        if (event.defaultPrevented || method.toLowerCase() !== 'post' || (target && target !== '_self')) return;
+        if (event.defaultPrevented || (target && target !== '_self')) return;
+        if (method.toLowerCase() === 'get') {
+            showProgress('Membuka halaman…');
+            return;
+        }
+        if (method.toLowerCase() !== 'post') return;
 
         if (pendingForm) {
             event.preventDefault();
@@ -82,12 +110,45 @@ if (submitProgress) {
 
         pendingForm = form;
         form.setAttribute('aria-busy', 'true');
-        progressLabel.textContent = form.dataset.submitMessage || 'Sedang menyimpan…';
-        submitProgress.hidden = false;
-        recoveryTimer = setTimeout(clearSubmitProgress, 45_000);
+        showProgress(form.dataset.submitMessage || 'Sedang menyimpan…');
+        if (form.hasAttribute('data-login-sound')) playLoginTone();
     });
 
-    window.addEventListener('pageshow', clearSubmitProgress);
+    window.addEventListener('pageshow', clearProgress);
+}
+
+function playLoginTone() {
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return;
+
+    try {
+        const audio = new Audio();
+        const start = audio.currentTime;
+        const notes = [
+            { frequency: 523.25, offset: 0, duration: .36 },
+            { frequency: 659.25, offset: .16, duration: .40 },
+            { frequency: 783.99, offset: .32, duration: .50 },
+            { frequency: 1046.50, offset: .52, duration: .48 },
+        ];
+        notes.forEach(({ frequency, offset, duration }, index) => {
+            const tone = audio.createOscillator();
+            const volume = audio.createGain();
+            const onset = start + offset;
+            const end = onset + duration;
+            tone.frequency.value = frequency;
+            volume.gain.setValueAtTime(0, onset);
+            volume.gain.linearRampToValueAtTime(.035, onset + .025);
+            volume.gain.exponentialRampToValueAtTime(.001, end);
+            tone.connect(volume).connect(audio.destination);
+            if (index === notes.length - 1) {
+                tone.addEventListener('ended', () => { audio.close().catch(() => {}); }, { once: true });
+            }
+            tone.start(onset);
+            tone.stop(end);
+        });
+    } catch {
+        // Audio support is optional.
+    }
 }
 
 async function refreshPendingLeaveNotice(notifications) {

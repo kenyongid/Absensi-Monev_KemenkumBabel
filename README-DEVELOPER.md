@@ -54,3 +54,12 @@ git diff --check
 Untuk perubahan presensi atau Monev, cek lokasi, kamera depan dan belakang, dan satu alur kirim dari HP melalui HTTPS. Untuk rekap, cek hasil kosong, filter, cetak, dan hak akses lintas akun. Untuk izin, cek hari kerja ke-24 dan ke-25, lintas tahun, persetujuan, penolakan, serta pemulihan kuota. Gunakan akun pengujian dan mailer uji saat mencoba notifikasi.
 
 Dalam catatan perubahan, tulis fitur yang diubah, migrasi atau konfigurasi yang diperlukan, serta hasil uji yang betul-betul dijalankan.
+
+## Penyiapan hosting
+
+1. Arahkan document root domain ke direktori `public/`. Siapkan HTTPS dan pastikan PHP dapat menulis ke `storage/` serta `bootstrap/cache/`. Jika HTTPS berhenti di reverse proxy terpisah, konfigurasikan alamat proxy tepercaya sesuai topologi hosting. Verifikasi redirect dan URL yang dihasilkan memakai HTTPS.
+2. Setel `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` ke origin HTTPS sebenarnya, dan `SESSION_SECURE_COOKIE=true` di lingkungan server. Gunakan kredensial database dan SMTP produksi. Pertahankan `APP_KEY` dari instalasi yang dipindahkan melalui penyimpanan rahasia. Buat kunci baru hanya untuk instalasi baru.
+3. Cadangkan database serta `storage/app/employee-files` bersama-sama. Untuk instalasi lama yang masih menyimpan lampiran di `storage/app/public`, sertakan direktori itu di cadangan dan pemindahan agar migrasi penyimpanan privat dapat memprosesnya. Uji pemulihan salinan di staging sebelum menjalankan migrasi produksi.
+4. Instal dependensi PHP produksi dengan `composer install --no-dev --optimize-autoloader`. Bangun aset dengan `npm ci` dan `npm run build` di lingkungan build, lalu sertakan `public/build` dalam hasil deploy. Setelah cadangan dan konfigurasi tersedia, jalankan `php artisan config:clear`, `php artisan migrate --force`, dan `php artisan config:cache`.
+5. Uji dari HP melalui HTTPS. Masuk sebagai pegawai, ambil foto dengan kamera dan lokasi, kirim Monev, absen pulang, dan buka satu foto lama dengan akun yang berwenang. Uji juga OTP Admin, reset kata sandi lewat email sungguhan, serta pengajuan izin dengan lampiran.
+6. Catat durasi dari klik Masuk hingga form OTP muncul dan waktu email tiba. Bandingkan juga durasi pengajuan cuti dengan dan tanpa pengiriman notifikasi pada staging. Pertimbangkan antrean untuk notifikasi pengajuan setelah ada data perlambatan dan layanan worker siap. OTP tetap dikirim ketika login.

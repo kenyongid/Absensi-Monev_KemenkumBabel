@@ -10,14 +10,15 @@
 
         @if($user->canSubmitAttendance())
             @include('attendance.daily.leave-status')
+            @include('attendance.daily.reminders')
 
             @unless($attendanceClosed)
                 @include('attendance.daily.office')
             @endunless
 
-            @if($errors->hasAny(['photo', 'latitude', 'longitude', 'shift', 'attendance_id', 'attendance_date']))
+            @if($errors->hasAny(['photo', 'latitude', 'longitude', 'shift', 'attendance_id', 'attendance_date', 'check_in_start']))
                 <p role="alert" class="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">
-                    {{ $errors->first('photo') ?: $errors->first('latitude') ?: $errors->first('longitude') ?: $errors->first('shift') ?: $errors->first('attendance_id') ?: $errors->first('attendance_date') }}
+                    {{ $errors->first('photo') ?: $errors->first('latitude') ?: $errors->first('longitude') ?: $errors->first('shift') ?: $errors->first('attendance_id') ?: $errors->first('attendance_date') ?: $errors->first('check_in_start') }}
                 </p>
             @endif
 

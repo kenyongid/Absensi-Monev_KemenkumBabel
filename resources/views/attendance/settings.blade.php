@@ -67,21 +67,22 @@
 
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t">
                     <div>
-                        <label class="block text-xs font-semibold text-gray-700 mb-1">Mulai Absen Masuk:</label>
-                        <input type="time" name="check_in_start" value="{{ old('check_in_start', $office->check_in_start) }}" required
+                        <label for="check_in_start" class="block text-xs font-semibold text-gray-700 mb-1">Mulai absen masuk (WIB)</label>
+                        <input type="time" id="check_in_start" name="check_in_start" value="{{ old('check_in_start', $office->check_in_start) }}" required
                             class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:outline-none">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-gray-700 mb-1">Batas Tepat Waktu (Jam Masuk):</label>
-                        <input type="time" name="check_in_end" value="{{ old('check_in_end', $office->check_in_end) }}" required
+                        <label for="check_in_end" class="block text-xs font-semibold text-gray-700 mb-1">Batas masuk tepat waktu (WIB)</label>
+                        <input type="time" id="check_in_end" name="check_in_end" value="{{ old('check_in_end', $office->check_in_end) }}" required
                             class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:outline-none">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-gray-700 mb-1">Jam Mulai Absen Pulang:</label>
-                        <input type="time" name="check_out_start" value="{{ old('check_out_start', $office->check_out_start) }}" required
+                        <label for="check_out_start" class="block text-xs font-semibold text-gray-700 mb-1">Mulai absen pulang (WIB)</label>
+                        <input type="time" id="check_out_start" name="check_out_start" value="{{ old('check_out_start', $office->check_out_start) }}" required
                             class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:outline-none">
                     </div>
                 </div>
+                <p class="text-xs text-gray-600">Jam ini berlaku untuk pegawai dengan jadwal reguler. Satpam mengikuti jam shift.</p>
 
                 <div class="pt-6 border-t flex justify-end items-center gap-3">
                     <a href="{{ route('attendance.index') }}" 
