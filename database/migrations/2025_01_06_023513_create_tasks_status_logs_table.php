@@ -26,6 +26,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('tasks_time_logs');
+        Schema::dropIfExists('task_time_logs');
     }
 };

@@ -28,8 +28,8 @@ class OfficeSetting extends Model
         if (!$setting) {
             $setting = static::create([
                 'office_name' => 'Kanwil Kemenkumham Kepulauan Bangka Belitung',
-                'latitude' => -2.155365,
-                'longitude' => 106.163656,
+                'latitude' => -2.1516954,
+                'longitude' => 106.1568149,
                 'radius_meters' => 500,
                 'check_in_start' => '06:00:00',
                 'check_in_end' => '08:30:00',

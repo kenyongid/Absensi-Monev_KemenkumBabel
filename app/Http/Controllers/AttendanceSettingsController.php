@@ -84,11 +84,28 @@ class AttendanceSettingsController extends Controller
         $validated = $request->validate([
             'date' => 'required|date_format:Y-m-d|after_or_equal:1900-01-01|before_or_equal:9998-12-31',
             'name' => 'required|string|max:255',
+            'original_holiday_date' => 'nullable|date_format:Y-m-d',
         ]);
 
-        DB::table('attendance_holidays')->upsert([$validated], ['date'], ['name']);
+        $holiday = ['date' => $validated['date'], 'name' => $validated['name']];
+        $originalDate = $validated['original_holiday_date'] ?? null;
+        if ($originalDate !== null) {
+            try {
+                DB::transaction(function () use ($originalDate, $holiday) {
+                    $original = DB::table('attendance_holidays')->where('date', $originalDate);
+                    abort_unless($original->lockForUpdate()->first(), 404);
+                    $original->update($holiday);
+                });
+            } catch (\Illuminate\Database\UniqueConstraintViolationException) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'date' => 'Sudah ada hari libur pada tanggal tersebut.',
+                ]);
+            }
+        } else {
+            DB::table('attendance_holidays')->upsert([$holiday], ['date'], ['name']);
+        }
 
-        return redirect()->route('attendance.index', ['calendar_month' => substr($validated['date'], 0, 7)])
+        return redirect()->to(route('attendance.index', ['calendar_month' => substr($holiday['date'], 0, 7)]) . '#kelola-hari-libur', 303)
             ->with('holiday_message', 'Hari libur berhasil disimpan.');
     }
 
@@ -112,14 +129,38 @@ class AttendanceSettingsController extends Controller
             'commemoration_date' => 'required|date_format:Y-m-d|after_or_equal:1900-01-01|before_or_equal:9998-12-31',
             'commemoration_name' => 'required|string|max:150',
             'repeats_yearly' => 'sometimes|boolean',
+            'commemoration_id' => 'nullable|integer|min:1',
+            'calendar_month' => 'nullable|date_format:Y-m',
         ]);
-        DB::table('attendance_commemorations')->insertOrIgnore([
+        $event = [
             'date' => $data['commemoration_date'],
             'name' => $data['commemoration_name'],
             'repeats_yearly' => $request->boolean('repeats_yearly'),
-        ]);
+        ];
+        $month = substr($event['date'], 0, 7);
+        if (isset($data['commemoration_id'])) {
+            try {
+                $originalDate = DB::transaction(function () use ($data, $event) {
+                    $record = DB::table('attendance_commemorations')->where('id', $data['commemoration_id']);
+                    $original = $record->lockForUpdate()->first();
+                    abort_unless($original, 404);
+                    $record->update($event);
 
-        return redirect()->route('attendance.index', ['calendar_month' => substr($data['commemoration_date'], 0, 7)], 303)
+                    return $original->date;
+                });
+            } catch (\Illuminate\Database\UniqueConstraintViolationException) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'commemoration_name' => 'Hari peringatan dengan tanggal, nama, dan pilihan pengulangan tersebut sudah ada.',
+                ])->errorBag('commemoration');
+            }
+            if ($originalDate === $event['date']) {
+                $month = $data['calendar_month'] ?? $month;
+            }
+        } else {
+            DB::table('attendance_commemorations')->insertOrIgnore($event);
+        }
+
+        return redirect()->to(route('attendance.index', ['calendar_month' => $month]) . '#atur-hari-peringatan', 303)
             ->with('commemoration_message', 'Hari peringatan tersimpan.');
     }
 

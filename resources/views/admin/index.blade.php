@@ -47,7 +47,7 @@
                         <th class="w-[3%] px-2 py-2 primary-gray text-left font-medium text-sm">Role</th>
                         <th class="px-4 py-2 primary-gray text-left font-medium text-sm">Status Pegawai</th>
                         <th class="w-[8%] px-4 py-2 primary-gray text-left font-medium text-sm">Email</th>
-                        <th class="w-44 px-4 py-2 primary-gray text-center font-medium text-sm">Tindakan</th>
+                        <th class="w-28 px-4 py-2 primary-gray text-center font-medium text-sm">Tindakan</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-200">
@@ -58,14 +58,16 @@
                                 {{ $employees->firstItem() + $index }}
                             </td>
                             <td class="px-4 py-2.5 text-sm">
-                                <a href="{{ route('admin.edit', $employee->id) }}" class="font-bold text-gray-900 hover:text-blue-600 transition flex items-center gap-1.5" title="Klik untuk edit data">
+                                <a href="{{ route('admin.edit', $employee->id) }}" class="flex min-h-11 items-center gap-2 rounded-lg font-semibold text-gray-900 transition hover:text-blue-700 hover:underline" title="Ubah data pegawai">
                                     <img loading="lazy" decoding="async" src="{{ $employee->photo ? route('photo.preview', ['path' => $employee->photo]) : asset('blank_profile.png') }}"
-                                        alt="" width="32" height="32" loading="lazy" class="w-8 h-8 rounded-full object-cover">
-                                    {{ $employee->user->name ?? 'Tanpa nama' }}
+                                        alt="" width="32" height="32" class="size-8 shrink-0 rounded-full object-cover">
+                                    <span class="min-w-0">
+                                        <span class="block break-words">{{ $employee->user->name ?? 'Tanpa nama' }}</span>
+                                        @if($employee->user?->username)
+                                            <span class="block break-words text-xs font-normal text-slate-600">{{ $employee->user->username }}</span>
+                                        @endif
+                                    </span>
                                 </a>
-                                @if($employee->user?->username)
-                                    <p class="mt-1 text-xs text-slate-600">{{ $employee->user->username }}</p>
-                                @endif
                                 @if($employee->user?->disabled_at)
                                     <p class="mt-1 text-xs font-semibold text-rose-700">Akun nonaktif</p>
                                 @endif
@@ -108,25 +110,15 @@
                             <td class="px-4 py-2.5 text-sm text-gray-600">
                                 {{ $employee->user->email ?? 'No email' }}
                             </td>
-                            <td class="py-2.5 px-4 text-sm text-center" onclick="event.stopPropagation()">
-                                <div class="flex items-center justify-center gap-2">
-                                    <a href="{{ route('admin.edit', $employee->id) }}" onclick="event.stopPropagation()"
-                                        style="background-color: #2563eb; color: #ffffff !important; border: 1px solid #3b82f6;"
-                                        class="btn-colorful px-3.5 py-1.5 text-white rounded-xl text-xs font-bold transition shadow-sm flex items-center gap-1 hover:opacity-95 active:shadow-inner"
-                                        title="Ubah data & password">
-                                        <svg class="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
-                                        Rubah
-                                    </a>
-                                    @if($employee->user && !$employee->user->disabled_at && $employee->user->role !== 'admin')
-                                    <button type="button" data-employee-id="{{ $employee->id }}" data-employee-name="{{ $employee->user?->name }}" onclick="event.stopPropagation(); confirmDeleteDirect(this.dataset.employeeId, this.dataset.employeeName)"
-                                        style="background-color: #e11d48; color: #ffffff !important; border: 1px solid #f43f5e;"
-                                        class="btn-colorful px-3.5 py-1.5 text-white rounded-xl text-xs font-bold shadow-sm transition flex items-center gap-1 hover:opacity-95 active:shadow-inner cursor-pointer"
+                            <td class="px-4 py-2.5 text-center text-sm">
+                                @if($employee->user && !$employee->user->disabled_at && $employee->user->role !== 'admin')
+                                    <button type="button" data-employee-id="{{ $employee->id }}" data-employee-name="{{ $employee->user?->name }}" onclick="confirmDeleteDirect(this.dataset.employeeId, this.dataset.employeeName)"
+                                        class="app-action app-action-danger admin-account-action"
                                         title="Nonaktifkan akun pegawai ini">
                                         <svg class="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
                                         Nonaktifkan
                                     </button>
-                                    @endif
-                                </div>
+                                @endif
                             </td>
                         </tr>
                     @endforeach
@@ -152,12 +144,13 @@
                 showCancelButton: true,
                 confirmButtonText: 'Ya, nonaktifkan',
                 cancelButtonText: 'Batal',
-                confirmButtonColor: '#e11d48',
-                cancelButtonColor: '#64748b',
+                buttonsStyling: false,
+                focusCancel: true,
                 customClass: {
                     popup: 'rounded-2xl shadow-2xl border border-rose-200',
-                    confirmButton: 'px-5 py-2.5 rounded-xl font-bold shadow-md text-white transition active:scale-95',
-                    cancelButton: 'px-4 py-2.5 rounded-xl font-semibold transition active:scale-95'
+                    actions: 'admin-account-alert-actions',
+                    confirmButton: 'app-action app-action-danger min-h-11',
+                    cancelButton: 'app-action app-action-secondary min-h-11',
                 }
             }).then((result) => {
                 if (result.isConfirmed) {
@@ -176,16 +169,29 @@
                                 icon: 'success',
                                 title: 'Akun dinonaktifkan',
                                 text: `Akun ${employeeName} dinonaktifkan.`,
-                                confirmButtonColor: '#2563eb'
+                                buttonsStyling: false,
+                                customClass: { confirmButton: 'app-action min-h-11' },
                             }).then(() => {
                                 location.reload();
                             });
                         } else {
-                            Swal.fire('Gagal!', data.message || 'Akun gagal dinonaktifkan.', 'error');
+                            Swal.fire({
+                                title: 'Akun gagal dinonaktifkan',
+                                text: data.message || 'Coba lagi.',
+                                icon: 'error',
+                                buttonsStyling: false,
+                                customClass: { confirmButton: 'app-action min-h-11' },
+                            });
                         }
                     })
                     .catch(err => {
-                        Swal.fire('Error!', 'Terjadi kendala saat menonaktifkan akun.', 'error');
+                        Swal.fire({
+                            title: 'Akun gagal dinonaktifkan',
+                            text: 'Terjadi kendala saat menghubungi server. Coba lagi.',
+                            icon: 'error',
+                            buttonsStyling: false,
+                            customClass: { confirmButton: 'app-action min-h-11' },
+                        });
                     });
                 }
             });

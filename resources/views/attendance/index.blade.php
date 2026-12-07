@@ -11,6 +11,8 @@
 
         @include('attendance.daily.holiday-announcements')
 
+        @include('attendance.daily.commemorations')
+
         @if($user->canSubmitAttendance())
             @include('attendance.daily.leave-status')
             @include('attendance.daily.reminders')

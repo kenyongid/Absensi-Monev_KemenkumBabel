@@ -42,7 +42,7 @@ Siapkan PHP 8.2 atau lebih baru dengan ekstensi PDO MySQL dan GD, Composer, MySQ
    php artisan serve
    ~~~
 
-3. Gunakan akun pengujian yang disiapkan untuk database lokal. OTP dan reset kata sandi memerlukan mailer yang dapat diakses. Lihat panduan developer untuk seed lokal, penyiapan email, dan pengujian.
+3. Gunakan akun pengujian yang disiapkan untuk database lokal. `php artisan db:seed` hanya menambahkan divisi referensi. Lihat panduan developer untuk data demo opsional, pemulihan database yang sudah digunakan, dan penyiapan mailer bagi OTP serta reset kata sandi.
 
 ## Dokumentasi tim
 

@@ -17,6 +17,9 @@ use Illuminate\Validation\Rule;
 
 class AttendanceRecapController extends Controller
 {
+    private const STATUS_PRIORITY = ['hadir' => 10, 'terlambat' => 20, 'sakit' => 30, 'izin' => 50];
+    private const OTHER_STATUS_PRIORITY = 40;
+
     public function __construct()
     {
         $this->middleware('auth');
@@ -32,12 +35,23 @@ class AttendanceRecapController extends Controller
         $attendanceQuery = (clone $statsQuery)
             ->when($period['statusFilter'], fn ($query, $status) => $query->where('status', $status));
         $activityQuery = $this->recapQuery(new MonevActivity, $period, $viewer);
-        $days = (clone $attendanceQuery)->toBase()->select('date', 'user_id')->distinct();
+        $statusCases = implode(' ', array_map(
+            fn (int $priority) => "WHEN ? THEN {$priority}",
+            self::STATUS_PRIORITY,
+        ));
+        $days = (clone $attendanceQuery)->toBase()->select('date', 'user_id')
+            ->selectRaw('CASE status ' . $statusCases . ' ELSE ' . self::OTHER_STATUS_PRIORITY . ' END AS status_priority', array_keys(self::STATUS_PRIORITY));
         if (!$period['statusFilter']) {
-            $days->union((clone $activityQuery)->toBase()->select('date', 'user_id'));
+            $days->unionAll((clone $activityQuery)->toBase()->select('date', 'user_id')->selectRaw('NULL AS status_priority'));
         }
 
-        $rows = DB::query()->fromSub($days, 'recap_days')->orderByDesc('date')->orderBy('user_id')->paginate(15);
+        // MIN keeps the attendance status when the same date also has Monev.
+        $today = Carbon::today(WorkCalendar::TIMEZONE)->toDateString();
+        $rows = DB::query()->fromSub($days, 'recap_days')->select('date', 'user_id')
+            ->selectRaw('COALESCE(MIN(status_priority), ?) AS sort_priority', [self::OTHER_STATUS_PRIORITY])
+            ->groupBy('date', 'user_id')
+            ->orderByRaw('CASE WHEN date = ? THEN 0 ELSE 1 END', [$today])
+            ->orderByDesc('date')->orderBy('sort_priority')->orderBy('user_id')->paginate(15);
         $userIds = $rows->pluck('user_id')->unique();
         $dates = $rows->pluck('date')->unique();
         $attendances = $attendanceQuery->with('user.employee.role')->whereIn('user_id', $userIds)->whereIn('date', $dates)->get();
@@ -106,9 +120,14 @@ class AttendanceRecapController extends Controller
         } else {
             $days = $days->concat($activities)->unique($key);
         }
-        $rows = $this->recapRows($days->sortBy([
-            ['date', 'asc'], ['user_id', 'asc'],
-        ])->values(), $attendances, $activities);
+        $today = Carbon::today(WorkCalendar::TIMEZONE)->toDateString();
+        $days = $days->sortBy(fn ($day) => [
+            $day->date->toDateString() !== $today,
+            -(int) $day->date->format('Ymd'),
+            self::STATUS_PRIORITY[$day->status ?? ''] ?? self::OTHER_STATUS_PRIORITY,
+            $day->user_id,
+        ])->values();
+        $rows = $this->recapRows($days, $attendances, $activities);
         $office = OfficeSetting::getActive();
 
         return \App\Support\ReportVerification::render('attendance.print', [

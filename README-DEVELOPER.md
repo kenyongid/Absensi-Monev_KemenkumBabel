@@ -62,9 +62,19 @@ Admin membuka **Absensi → Pengaturan absensi → Jadwal presensi reguler**. Se
 - Batas pengisian Monev reguler pukul 15.30 WIB dan pengisian ditutup setelah absen pulang. Absen pulang mensyaratkan minimal lima kegiatan. Ketentuannya ada di `AttendanceController`.
 - Jika mengubah jadwal, uji satu detik sebelum dan tepat pada jam buka masuk/pulang, tepat dan sesudah batas tepat waktu, input yang terbalik, serta shift malam Satpam.
 
-## Data dan email untuk pengujian lokal
+## Migration, seeder, dan pemindahan data
 
-Gunakan database khusus pengembangan. **php artisan db:seed** menyiapkan data contoh lokal. Login dengan kata sandi demo diblokir secara default. Gunakan **php artisan security:reset-password EMAIL_AKUN** di terminal privat untuk menetapkan kata sandi lokal dan **php artisan security:demo-passwords** untuk mengaudit kata sandi demo.
+| Kebutuhan | Langkah |
+| --- | --- |
+| Instalasi kosong | Jalankan `php artisan migrate`. Migration menyiapkan skema, kalender awal, dan pengaturan kantor awal. Jalankan `php artisan db:seed` bila perlu melengkapi empat divisi referensi. Siapkan Admin aktif melalui prosedur unit TIK dengan email penerima OTP. |
+| Memindahkan SAPA yang sudah digunakan | Pulihkan dump database asli beserta tabel `migrations` dan salin direktori berkas privat. Periksa `php artisan migrate:status`, lalu jalankan migration yang masih tertunda. Akun, riwayat presensi dan Monev, pengajuan, agenda, serta lokasi yang dikalibrasi berasal dari backup tersebut. |
+| Mencoba dengan data contoh | Pada database pengembangan terpisah, jalankan `php artisan db:seed --class=NonAsnDummySeeder`. Jika perlu akun Admin contoh, jalankan `php artisan db:seed --class=UserSeeder` secara terpisah. |
+
+Seeder utama hanya menambahkan divisi referensi yang belum ada. Simpan data operasional seperti alamat email, NIK, koordinat yang dikalibrasi, dan riwayat pegawai di database. Uji pembaruan di salinan database sebelum menerapkannya ke server produksi. Pada instalasi dengan data aktif, jangan menjalankan `migrate:fresh` karena perintah tersebut menghapus tabel.
+
+## Email dan akses untuk pengujian lokal
+
+Login dengan kata sandi demo diblokir secara default. Gunakan **php artisan security:reset-password EMAIL_AKUN** di terminal privat untuk menetapkan kata sandi lokal dan **php artisan security:demo-passwords** untuk mengaudit kata sandi demo.
 
 Untuk alur email lokal, gunakan Mailpit atau mailer uji. Dengan Mailpit, sesuaikan MAIL_HOST dan MAIL_PORT sesuai alamat yang bisa dicapai proses PHP, lalu buka inbox Mailpit untuk OTP dan tautan reset. Untuk produksi, masukkan pengaturan SMTP dan pengirim resmi di .env. Jalankan **php artisan config:clear** setelah mengubah konfigurasi pada lingkungan pengembangan yang sebelumnya memakai cache konfigurasi.
 

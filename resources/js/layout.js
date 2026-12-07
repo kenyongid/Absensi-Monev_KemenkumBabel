@@ -1,5 +1,24 @@
 import Swal from 'sweetalert2';
 
+const outsourcingCompany = document.querySelector('[data-outsourcing-company]');
+if (outsourcingCompany) {
+    const companyInput = outsourcingCompany.querySelector('input');
+    const status = companyInput.form.elements.namedItem('status');
+    const systemRole = companyInput.form.elements.namedItem('system_role');
+
+    function syncOutsourcingCompany() {
+        const visible = status.value === outsourcingCompany.dataset.outsourcingStatus || systemRole.value === 'outsourcing';
+        outsourcingCompany.hidden = !visible;
+        companyInput.disabled = !visible;
+        companyInput.required = visible;
+    }
+
+    status.addEventListener('change', syncOutsourcingCompany);
+    systemRole.addEventListener('change', syncOutsourcingCompany);
+    window.addEventListener('pageshow', syncOutsourcingCompany);
+    syncOutsourcingCompany();
+}
+
 const appIntro = document.querySelector('[data-app-intro]');
 if (appIntro) {
     const dismissIntro = () => { appIntro.hidden = true; };

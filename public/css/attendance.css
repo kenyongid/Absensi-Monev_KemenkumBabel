@@ -64,3 +64,46 @@
 #monev-form button[hidden] {
     display: none;
 }
+
+.calendar-notes {
+    margin-top: .75rem;
+    border: 1px solid #dbe3ee;
+    border-radius: .75rem;
+    background: #fff;
+}
+.app-content .calendar-notes-table { width: 100%; font-size: .875rem; text-align: left; }
+.app-content .calendar-notes-table :is(th, td) {
+    min-width: 0;
+    padding: .6rem .75rem;
+    vertical-align: top;
+}
+.calendar-notes-table td:not(.calendar-note-actions-cell) { overflow-wrap: anywhere; }
+.calendar-notes-table tbody tr + tr { border-top: 1px solid #e2e8f0; }
+.calendar-note-date { width: 7.25rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.calendar-note-actions-cell { width: 1%; text-align: right; white-space: nowrap; }
+.calendar-note-actions { display: flex; justify-content: flex-end; gap: .4rem; }
+.calendar-note-actions > * { flex: none; }
+.calendar-note-actions .app-action {
+    min-height: 36px;
+    padding: .3rem .65rem;
+    font-size: .75rem;
+    white-space: nowrap;
+}
+.calendar-notes caption { padding: .6rem .75rem; border-bottom: 1px solid #dbe3ee; text-align: left; font-weight: 700; }
+.calendar-settings-save.app-action { min-height: 44px; white-space: nowrap; }
+
+@media (max-width: 640px) {
+    .app-content .calendar-notes-table :is(th, td) { padding: .55rem; }
+    .calendar-note-date { width: 4.75rem; }
+    .calendar-notes-with-actions tbody tr {
+        display: grid;
+        grid-template-columns: 4.75rem minmax(0, 1fr);
+    }
+    .calendar-notes-with-actions thead tr { display: grid; grid-template-columns: 4.75rem minmax(0, 1fr); }
+    .calendar-notes-with-actions .calendar-note-actions-cell { grid-column: 1 / -1; width: auto; }
+    .calendar-notes-with-actions thead th:last-child { display: none; }
+    .calendar-notes-with-actions, .calendar-notes-with-actions :is(caption, thead, tbody) { display: block; }
+    .calendar-notes-with-actions td[colspan] { grid-column: 1 / -1; }
+    .calendar-note-actions { justify-content: flex-start; flex-wrap: wrap; }
+    .calendar-note-actions .app-action { min-height: 44px; }
+}

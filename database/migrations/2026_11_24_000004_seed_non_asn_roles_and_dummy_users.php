@@ -1,7 +1,6 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Database\Seeders\NonAsnDummySeeder;
 
 return new class extends Migration
 {
@@ -10,11 +9,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (!app()->environment(['local', 'testing'])) {
-            return;
-        }
-        $seeder = new NonAsnDummySeeder();
-        $seeder->run();
+        // Pertahankan nama ini pada riwayat migration lama. Data demo kini opt-in.
     }
 
     /**

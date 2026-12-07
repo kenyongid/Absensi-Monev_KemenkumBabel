@@ -138,6 +138,16 @@
 .app-action-secondary:hover:not(:disabled) { background: #eaf1fb; color: var(--brand-blue); }
 .swal2-actions.app-logout-actions { gap: .65rem; }
 .swal2-actions.leave-confirm-actions { gap: .65rem; }
+.swal2-actions.admin-account-alert-actions { gap: .65rem; }
+.app-action.admin-account-action {
+    min-height: 32px;
+    padding: .375rem .65rem;
+    font-size: .75rem;
+    white-space: nowrap;
+}
+@media (max-width: 767px) {
+    .app-action.admin-account-action { min-height: 40px; }
+}
 .leave-decision-group {
     display: inline-grid;
     grid-template-columns: repeat(2, 4.25rem);
