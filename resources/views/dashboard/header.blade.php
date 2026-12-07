@@ -1,10 +1,12 @@
 <x-layouts.page-heading title="Ringkasan kehadiran" :description="$today . ' · ' . $office->office_name">
+    {{-- AWAL Form filter tanggal ringkasan --}}
     <form method="GET" action="{{ route('dashboard') }}" class="dashboard-date-filter">
         <label for="dashboard-date">Tanggal kehadiran</label>
         <input id="dashboard-date" type="date" name="date" value="{{ $todayDate }}"
             min="1900-01-01" max="{{ $currentDate }}" required data-dashboard-date>
         <button type="submit" class="app-action app-action-secondary">Tampilkan</button>
     </form>
+    {{-- AKHIR Form filter tanggal ringkasan --}}
     @if(auth()->user()->role !== 'outsourcing')
     <a href="{{ route('dashboard.printToday', ['date' => $todayDate]) }}" target="_blank" rel="noopener" class="app-action app-action-secondary">
         Cetak laporan harian

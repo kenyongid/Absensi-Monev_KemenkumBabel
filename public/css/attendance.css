@@ -2,6 +2,14 @@
     min-width: 0;
 }
 
+.attendance-shift-popup .attendance-shift-actions {
+    gap: .65rem;
+}
+
+.attendance-shift-popup .attendance-shift-actions .app-action {
+    min-height: 44px;
+}
+
 .attendance-shift-select {
     width: 100%;
     padding: .55rem;

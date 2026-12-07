@@ -18,6 +18,14 @@
         <p class="mb-3 text-sm text-gray-600">Satpam mengikuti jadwal shift, termasuk shift malam yang melewati tengah malam.</p>
     @endif
 
+    <ul class="mb-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-slate-800" aria-label="Keterangan warna kalender">
+        <li class="inline-flex items-center gap-2"><span class="size-3 rounded-sm border border-red-500 bg-red-100" aria-hidden="true"></span> Libur</li>
+        <li class="inline-flex items-center gap-2"><span class="size-3 rounded-sm border border-amber-500 bg-amber-100" aria-hidden="true"></span> Peringatan</li>
+        @if($user->role !== 'outsourcing')
+            <li class="inline-flex items-center gap-2"><span class="size-3 rounded-sm border border-blue-500 bg-blue-100" aria-hidden="true"></span> Agenda Kanwil</li>
+        @endif
+    </ul>
+
     <div class="overflow-x-auto">
         <table class="w-full table-fixed min-w-[650px] text-sm">
             <thead class="bg-gray-50 text-gray-700">
@@ -39,6 +47,14 @@
                                     $daySchedule = \App\Support\WorkCalendar::schedule($day, $holidays);
                                     $dayOff = \App\Support\WorkCalendar::isDayOff($daySchedule);
                                     $record = $calendarAttendances->get($date);
+                                    $events = $commemorations->get($date, collect());
+                                    $agenda = $agendas->get($date);
+                                    $dayColor = match (true) {
+                                        $dayOff => 'bg-red-100',
+                                        $agenda !== null => 'bg-blue-100',
+                                        $events->isNotEmpty() => 'bg-amber-100',
+                                        default => '',
+                                    };
                                     $label = match ($daySchedule) {
                                         'nasional' => $holidays->get($date),
                                         'libur' => 'Libur kerja',
@@ -46,9 +62,15 @@
                                         default => $securityShifts ? 'Shift Satpam' : 'Masuk kantor',
                                     };
                                 @endphp
-                                <td class="border align-top p-2 {{ $date === $todayDate ? 'bg-blue-50' : ($dayOff ? 'bg-rose-50' : '') }}">
-                                    <time datetime="{{ $date }}" class="font-semibold" @if($date === $todayDate) aria-current="date" @endif>{{ $day->day }}</time>
+                                <td class="border align-top p-2 {{ $dayColor }}">
+                                    <time datetime="{{ $date }}" @class(['font-semibold', 'rounded-full bg-slate-900 px-1.5 text-white' => $date === $todayDate]) @if($date === $todayDate) aria-current="date" @endif>{{ $day->day }}</time>
                                     <div class="{{ $dayOff ? 'text-rose-800' : 'text-gray-700' }}">{{ $label }}</div>
+                                    @foreach($events as $event)
+                                        <p class="mt-1 rounded bg-amber-100 px-1 break-words text-xs font-semibold text-amber-950">{{ $event->name }}</p>
+                                    @endforeach
+                                    @if($agenda)
+                                        <a href="#agenda-{{ $date }}" class="mt-1 block break-words rounded bg-blue-100 px-1 text-xs font-semibold text-blue-950 underline">{{ $agenda->title }}</a>
+                                    @endif
                                     @if($record?->check_in_time)
                                         <p class="text-emerald-700">Masuk {{ substr($record->check_in_time, 0, 5) }}</p>
                                         @if($record->check_out_time)
@@ -69,9 +91,11 @@
         </table>
     </div>
 
+    @include('attendance.daily.commemorations')
+
     @if($user->role === 'admin')
-        <details class="group mt-5 rounded-xl border border-blue-200 bg-white" @if(session('holiday_message') || $errors->hasAny(['date', 'name'])) open @endif>
-            <summary class="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl bg-blue-50 px-4 py-3 font-semibold text-blue-900 [&::-webkit-details-marker]:hidden">
+        <details class="group mt-5 rounded-xl border border-red-200 bg-white" @if(session('holiday_message') || $errors->hasAny(['date', 'name'])) open @endif>
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl bg-red-50 px-4 py-3 font-semibold text-red-900 [&::-webkit-details-marker]:hidden">
                 <span class="flex items-center gap-2">
                     <i class="fa-solid fa-calendar-days" aria-hidden="true"></i>
                     Atur libur
@@ -84,6 +108,7 @@
                     <p role="status" class="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{{ session('holiday_message') }}</p>
                 @endif
 
+                {{-- AWAL Form tambah atau ubah hari libur --}}
                 <form method="POST" action="{{ route('attendance.holidays.store') }}"
                     class="grid gap-3 rounded-lg bg-slate-50 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] sm:items-start">
                     @csrf
@@ -101,10 +126,11 @@
                     </div>
                     <button type="submit" class="app-action min-h-10 sm:mt-6">Simpan libur</button>
                 </form>
+                {{-- AKHIR Form tambah atau ubah hari libur --}}
 
                 <div class="overflow-hidden rounded-lg border border-slate-200">
                     <table class="w-full text-left text-sm">
-                        <caption class="border-b border-slate-200 px-3 py-3 text-left font-bold text-slate-900">
+                        <caption class="border-b border-red-200 bg-red-50 px-3 py-3 text-left font-bold text-red-900">
                             Daftar hari libur · {{ $calendarStart->locale('id')->translatedFormat('F Y') }}
                         </caption>
                         <thead>
@@ -122,12 +148,14 @@
                                     </td>
                                     <td class="px-3 py-2 text-slate-700 [overflow-wrap:anywhere]">{{ $holiday }}</td>
                                     <td class="px-3 py-2 text-right">
+                                        {{-- AWAL Form hapus hari libur --}}
                                         <form method="POST" action="{{ route('attendance.holidays.destroy', ['date' => $date]) }}">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="rounded-lg border border-rose-200 px-3 py-1.5 font-semibold text-rose-700 hover:bg-rose-50"
                                                 aria-label="Hapus libur {{ $holiday }}, {{ $date }}">Hapus</button>
                                         </form>
+                                        {{-- AKHIR Form hapus hari libur --}}
                                     </td>
                                 </tr>
                             @empty

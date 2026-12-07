@@ -54,12 +54,14 @@
                 </a>
             @endif
 
+            {{-- AWAL Form keluar dari SAPA --}}
             <form method="POST" action="{{ route('logout') }}" id="logout-form">
                 @csrf
                 <button type="submit" class="header-icon" aria-label="Keluar" title="Keluar">
                     <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i>
                 </button>
             </form>
+            {{-- AKHIR Form keluar dari SAPA --}}
         </div>
     </div>
 </header>

@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\Storage;
 
 class PhotoPreviewController extends Controller
 {
+    // AWAL Otorisasi berkas privat dan pratinjau
+    // Periksa pemilik serta cakupan akses sebelum membuka berkas atau membuat thumbnail.
     public function __invoke(Request $request, string $path)
     {
         abort_unless(preg_match('~\A(users-image|attendance_checkin|attendance_checkout|monev_activity_photos|leave_attachments)/[A-Za-z0-9_-]+\.(jpe?g|png|webp|pdf)\z~i', $path, $parts), 404);
@@ -119,4 +121,5 @@ class PhotoPreviewController extends Controller
             ob_end_clean();
         }
     }
+    // AKHIR Otorisasi berkas privat dan pratinjau
 }

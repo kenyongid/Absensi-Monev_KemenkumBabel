@@ -16,6 +16,8 @@ use Illuminate\Validation\Rule;
 
 class PasswordResetController extends Controller
 {
+    // AWAL Permintaan tautan reset
+    // Gunakan respons umum dan kirim tautan hanya kepada akun aktif.
     public function requestLink()
     {
         return view('auth.forgot-password', ['title' => 'Lupa kata sandi']);
@@ -45,7 +47,10 @@ class PasswordResetController extends Controller
 
         return back()->with('status', 'Jika email terdaftar, tautan reset akan dikirim. Periksa juga folder spam.');
     }
+    // AKHIR Permintaan tautan reset
 
+    // AWAL Form dan penyimpanan kata sandi baru
+    // Validasi token dan ubah kata sandi ketika catatan akun terkunci dalam transaksi.
     public function show(Request $request, string $token)
     {
         return response()->view('auth.reset-password', [
@@ -95,4 +100,5 @@ class PasswordResetController extends Controller
         event(new PasswordReset($updated->refresh()));
         return redirect()->route('login')->with('status', 'Kata sandi berhasil diganti. Silakan masuk.');
     }
+    // AKHIR Form dan penyimpanan kata sandi baru
 }

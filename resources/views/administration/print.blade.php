@@ -1,9 +1,11 @@
+{{-- AWAL Surat keterangan izin atau cuti dan QR verifikasi --}}
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ $title }} | {{ config('app.name') }}</title>
+    <meta name="sapa-report-fingerprint" content="{{ $reportFingerprint }}">
     <link rel="icon" type="image/png" href="{{ asset('kemenkum.png') }}">
     @vite('resources/css/app.css')
     <style>
@@ -18,15 +20,15 @@
         }
     </style>
 </head>
-<body class="bg-gray-100 text-gray-900 font-sans p-6">
+<body class="leave-letter bg-gray-100 text-gray-900 font-sans p-6">
     <!-- Action Bar (Hidden on Print) -->
-    <div class="max-w-3xl mx-auto mb-6 flex items-center justify-between no-print bg-white p-4 rounded-2xl shadow-sm border">
+    <div class="leave-letter-toolbar max-w-3xl mx-auto mb-6 flex items-center justify-between no-print bg-white p-4 rounded-2xl shadow-sm border">
         <div class="flex items-center gap-2">
             <a href="{{ url()->previous() }}" class="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs rounded-xl transition flex items-center gap-1.5">
                 <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
                 Kembali
             </a>
-            <span class="text-xs text-gray-500 font-medium">Dokumen Bukti Cuti / Izin Resmi Non-ASN</span>
+            <span class="leave-letter-toolbar-label text-xs text-gray-500 font-medium">Dokumen Bukti Cuti / Izin Resmi Non-ASN</span>
         </div>
         <button type="button" onclick="window.print()" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center gap-2">
             <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" /></svg>
@@ -37,10 +39,10 @@
     <!-- Printable Formal Document Card -->
     <div class="max-w-3xl mx-auto bg-white p-8 md:p-12 rounded-2xl shadow-md border print-card">
         <!-- KOP SURAT RESMI -->
-        <div class="flex items-center justify-between pb-4 border-b-2 border-gray-900 mb-6">
-            <div class="flex items-center gap-4">
-                <img src="{{ asset('kemenkum.png') }}" alt="Kementerian Hukum" class="w-16 h-16 object-contain" onerror="this.style.display='none'">
-                <div>
+        <div class="leave-letter-heading flex items-center justify-between pb-4 border-b-2 border-gray-900 mb-6">
+            <div class="leave-letter-brand flex min-w-0 items-center gap-4">
+                <img src="{{ asset('kemenkum.png') }}" alt="Kementerian Hukum" class="w-16 h-16 shrink-0 object-contain" onerror="this.style.display='none'">
+                <div class="min-w-0">
                     <h2 class="text-xs uppercase font-extrabold tracking-widest text-gray-600">KEMENTERIAN HUKUM REPUBLIK INDONESIA</h2>
                     <h1 class="text-base font-extrabold uppercase text-gray-900 tracking-wide">{{ $office->office_name ?? 'KANTOR WILAYAH KEPULAUAN BANGKA BELITUNG' }}</h1>
                     <p class="text-[11px] font-semibold text-gray-600 mt-0.5">{{ config('app.name') }}</p>
@@ -54,7 +56,7 @@
         </div>
 
         <!-- JUDUL SURAT -->
-        <div class="text-center my-6">
+        <div class="leave-letter-title text-center my-6">
             <h3 class="text-lg font-black uppercase tracking-wider text-gray-900 underline decoration-2 underline-offset-4">
                 SURAT KETERANGAN PERSETUJUAN CUTI / IZIN NON-ASN
             </h3>
@@ -66,7 +68,7 @@
         </p>
 
         <!-- DATA PEGAWAI -->
-        <div class="bg-gray-50 border rounded-xl p-4 mb-5 text-xs space-y-2">
+        <div class="leave-letter-identity bg-gray-50 border rounded-xl p-4 mb-5 text-xs space-y-2">
             <div class="grid grid-cols-3 gap-2">
                 <span class="font-bold text-gray-600">Nama Pegawai:</span>
                 <span class="col-span-2 font-extrabold text-gray-900 text-sm">{{ $administration->user?->name ?? '-' }}</span>
@@ -88,7 +90,7 @@
         <!-- RINCIAN PERSETUJUAN CUTI -->
         <h4 class="text-xs font-extrabold uppercase tracking-wider text-gray-800 mb-2">Rincian Izin / Cuti yang Disetujui:</h4>
         <div class="border rounded-xl overflow-hidden mb-6 text-xs">
-            <table class="w-full border-collapse">
+            <table class="leave-letter-details w-full border-collapse">
                 <tbody class="divide-y divide-gray-200">
                     <tr class="bg-gray-50/50">
                         <td class="py-2.5 px-4 font-bold text-gray-700 w-1/3">Jenis Permohonan</td>
@@ -129,9 +131,9 @@
         </p>
 
         <!-- TANDA TANGAN ELEKTRONIK & QR CODE VERIFIKASI -->
-        <div class="flex justify-between items-end pt-4 border-t border-gray-200">
-            <div class="flex items-center gap-3">
-                <div class="p-2 border-2 border-gray-800 rounded-xl bg-white shadow-sm inline-block">
+        <div class="leave-letter-signoff flex justify-between items-end pt-4 border-t border-gray-200">
+            <div class="leave-letter-verification flex min-w-0 items-center gap-3">
+                <div class="shrink-0 p-2 border-2 border-gray-800 rounded-xl bg-white shadow-sm inline-block">
                     {!! $qrSvg !!}
                 </div>
                 <div class="text-[11px] text-gray-500 max-w-xs space-y-0.5">
@@ -143,7 +145,7 @@
                 </div>
             </div>
 
-            <div class="text-right text-xs">
+            <div class="leave-letter-approver text-right text-xs">
                 <p class="text-gray-500">{{ $office->office_name ?? 'Pangkalpinang' }}, {{ \Carbon\Carbon::parse($administration->approved_at ?? $administration->updated_at)->locale('id')->translatedFormat('d F Y') }}</p>
                 <p class="font-bold text-gray-800 mt-1">Menyetujui,</p>
                 <p class="text-gray-600">Pejabat Pembina Kepegawaian / Atasan</p>
@@ -156,3 +158,4 @@
     <x-layouts.creator-credit class="mt-6 block border-t border-gray-200 pt-2 text-right" />
 </body>
 </html>
+{{-- AKHIR Surat keterangan izin atau cuti dan QR verifikasi --}}

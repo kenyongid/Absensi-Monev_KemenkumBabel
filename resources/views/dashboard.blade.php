@@ -1,3 +1,4 @@
+{{-- AWAL Halaman ringkasan kehadiran per tanggal --}}
 <x-layouts.layout :title="$title" :active="$active">
     <div class="max-w-7xl mx-auto">
         @include('dashboard.header')
@@ -28,3 +29,4 @@
 
     <script src="{{ asset('js/dashboard.js') }}?v={{ filemtime(public_path('js/dashboard.js')) }}" defer></script>
 </x-layouts.layout>
+{{-- AKHIR Halaman ringkasan kehadiran per tanggal --}}

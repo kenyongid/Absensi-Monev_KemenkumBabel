@@ -37,7 +37,7 @@
                 </div>
                 <div class="text-xs text-green-600 font-medium flex items-center gap-1">
                     <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
-                    Absen masuk berhasil diverifikasi
+                    Absen masuk tercatat
                 </div>
             </div>
         </div>
@@ -87,6 +87,7 @@
                 Koreksi jika tulisan di kamera terbalik
             </label>
 
+            {{-- AWAL Form absen masuk --}}
             <form action="{{ route('attendance.checkin', [], false) }}" method="POST" id="formCheckIn">
                 @csrf
                 <input type="hidden" name="attendance_date" value="{{ $todayDate }}">
@@ -109,6 +110,7 @@
                     Kirim Absen Masuk
                 </button>
             </form>
+            {{-- AKHIR Form absen masuk --}}
         </div>
     @endif
 </div>

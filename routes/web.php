@@ -4,6 +4,7 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdministrationController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendanceRecapController;
+use App\Http\Controllers\AttendanceReviewController;
 use App\Http\Controllers\AttendanceSettingsController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
@@ -16,62 +17,120 @@ use App\Support\ReportVerification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
+// AWAL Rute publik: login, OTP, dan reset kata sandi
+Route::get('/', fn () => redirect('login'));
 
-Route::get('/', function () {
-  return redirect('login');
+Route::controller(AuthController::class)->group(function () {
+    Route::get('/login', 'index')->name('login');
+    Route::post('/login', 'authenticate')->middleware('throttle:login')->name('authenticate');
+    Route::get('/login/verify', 'showVerification')->name('login.verify');
+    Route::post('/login/verify', 'verify')->middleware('throttle:staff-code')->name('login.verify.submit');
+    Route::post('/logout', 'logout')->name('logout');
 });
 
+Route::controller(PasswordResetController::class)->group(function () {
+    Route::get('/lupa-kata-sandi', 'requestLink')->name('password.request');
+    Route::post('/lupa-kata-sandi', 'sendLink')->middleware('throttle:5,1')->name('password.email');
+    Route::get('/reset-kata-sandi/{token}', 'show')->name('password.reset');
+    Route::post('/reset-kata-sandi', 'reset')->middleware('throttle:5,1')->name('password.update');
+});
+// AKHIR Rute publik: login, OTP, dan reset kata sandi
 
-Route::get('/login', [AuthController::class, 'index'])->name('login');
-Route::post('/login', [AuthController::class, 'authenticate'])->middleware('throttle:login')->name('authenticate');
-Route::get('/lupa-kata-sandi', [PasswordResetController::class, 'requestLink'])->name('password.request');
-Route::post('/lupa-kata-sandi', [PasswordResetController::class, 'sendLink'])->middleware('throttle:5,1')->name('password.email');
-Route::get('/reset-kata-sandi/{token}', [PasswordResetController::class, 'show'])->name('password.reset');
-Route::post('/reset-kata-sandi', [PasswordResetController::class, 'reset'])->middleware('throttle:5,1')->name('password.update');
-Route::get('/login/verify', [AuthController::class, 'showVerification'])->name('login.verify');
-Route::post('/login/verify', [AuthController::class, 'verify'])->middleware('throttle:staff-code')->name('login.verify.submit');
-Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+// AWAL Verifikasi dokumen publik dengan tautan bertanda tangan
 Route::get('/verifikasi-dokumen', function (Request $request) {
-  $type = $request->string('report')->toString();
-  abort_unless(isset(ReportVerification::TITLES[$type]), 404);
-  return response()->view('reports.verify', [
-    'title' => ReportVerification::TITLES[$type],
-    'reference' => $request->string('reference'),
-    'issued' => $request->string('issued'),
-  ])->header('Cache-Control', 'no-store');
+    $type = $request->string('report')->toString();
+    abort_unless(isset(ReportVerification::TITLES[$type]), 404);
+
+    return response()->view('reports.verify', [
+        'title' => ReportVerification::TITLES[$type],
+        'reference' => $request->string('reference'),
+        'issued' => $request->string('issued'),
+        'fingerprint' => $request->query('fingerprint'),
+    ])->header('Cache-Control', 'no-store');
 })->middleware(['signed:relative', 'throttle:30,1'])->name('report.verify');
+// AKHIR Verifikasi dokumen publik dengan tautan bertanda tangan
 
-
+// AWAL Area aplikasi dengan autentikasi, sesi, OTP, dan batas akses Outsourcing
 Route::middleware(['auth', 'auth.session', RequireEmailOtp::class, LimitOutsourcingAccess::class])->group(function () {
-  Route::get('/photo-preview/{path}', PhotoPreviewController::class)->where('path', '.+')->name('photo.preview');
-  Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
-  Route::get('/dashboard/print-today', [DashboardController::class, 'printToday'])->name('dashboard.printToday');
-  Route::resource('admin', AdminController::class)->except('show');
-  Route::get('/users/profile', [UserController::class, 'show'])->name('users.profile');
-  Route::put('/users/profile', [UserController::class, 'update'])->name('users.profile.update');
-  Route::put('/users/profile/password', [UserController::class, 'updatePassword'])->middleware('role:supervisor,user')->name('users.profile.password');
+    // AWAL Ringkasan kehadiran dan cetak harian
+    Route::controller(DashboardController::class)->prefix('dashboard')->group(function () {
+        Route::get('/', 'index')->name('dashboard');
+        Route::get('/print-today', 'printToday')->name('dashboard.printToday');
+    });
+    // AKHIR Ringkasan kehadiran dan cetak harian
 
-  // Administration (Pengajuan Izin & Cuti Non-ASN)
-  Route::get('/administration/pending-count', [AdministrationController::class, 'getPendingCount'])->name('administration.pendingCount');
-  Route::get('/administration/{id}/print', [AdministrationController::class, 'printLeave'])->name('administration.print');
-  Route::post('/administration/{id}/approve', [AdministrationController::class, 'approve'])->name('administration.approve');
-  Route::post('/administration/{id}/reject', [AdministrationController::class, 'reject'])->name('administration.reject');
-  Route::resource('administration', AdministrationController::class)->except('show');
+    // AWAL Pengelolaan akun dan profil
+    Route::resource('admin', AdminController::class)->except('show');
 
-  // Attendance & Monev Non-ASN
-  Route::get('/attendance', [AttendanceController::class, 'index'])->name('attendance.index');
-  Route::post('/attendance/holidays', [AttendanceSettingsController::class, 'saveHoliday'])->name('attendance.holidays.store');
-  Route::delete('/attendance/holidays/{date}', [AttendanceSettingsController::class, 'deleteHoliday'])
-      ->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}')->name('attendance.holidays.destroy');
-  Route::post('/attendance/checkin', [AttendanceController::class, 'checkIn'])->middleware('role:user')->name('attendance.checkin');
-  Route::post('/attendance/checkout', [AttendanceController::class, 'checkOut'])->middleware('role:user')->name('attendance.checkout');
-  Route::post('/attendance/monev', [AttendanceController::class, 'storeMonev'])->middleware('role:user')->name('attendance.monev.store');
-  Route::delete('/attendance/monev/{id}', [AttendanceController::class, 'destroyMonev'])->middleware('role:admin,user')->name('attendance.monev.destroy');
-  Route::get('/attendance/recap', [AttendanceRecapController::class, 'recap'])->name('attendance.recap');
-  Route::get('/attendance/print', [AttendanceRecapController::class, 'printRecap'])->name('attendance.print');
-  Route::get('/attendance/{id}/monev', [AttendanceController::class, 'getMonevDetail'])->name('attendance.monev');
-  Route::get('/attendance/settings', [AttendanceSettingsController::class, 'settings'])->name('attendance.settings');
-  Route::post('/attendance/settings', [AttendanceSettingsController::class, 'updateSettings'])->name('attendance.settings.update');
-  Route::post('/attendance/calibrate-office', [AttendanceSettingsController::class, 'calibrateOffice'])->name('attendance.calibrate');
+    Route::controller(UserController::class)->prefix('users/profile')->group(function () {
+        Route::get('/', 'show')->name('users.profile');
+        Route::put('/', 'update')->name('users.profile.update');
+        Route::put('/password', 'updatePassword')->middleware('role:supervisor,user')->name('users.profile.password');
+    });
+    // AKHIR Pengelolaan akun dan profil
 
+    // AWAL Izin, cuti, dan peninjauan
+    Route::prefix('administration')->name('administration.')->controller(AdministrationController::class)->group(function () {
+        Route::get('/pending-count', 'getPendingCount')->name('pendingCount');
+        Route::get('/{id}/print', 'printLeave')->name('print');
+        Route::post('/{id}/approve', 'approve')->name('approve');
+        Route::post('/{id}/reject', 'reject')->name('reject');
+    });
+
+    Route::resource('administration', AdministrationController::class)->except('show');
+    // AKHIR Izin, cuti, dan peninjauan
+
+    // AWAL Presensi, Monev, rekap, dan kalender
+    Route::prefix('attendance')->name('attendance.')->group(function () {
+        // Presensi harian dan kegiatan Monev
+        Route::controller(AttendanceController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/checkin', 'checkIn')->middleware('role:user')->name('checkin');
+            Route::post('/checkout', 'checkOut')->middleware('role:user')->name('checkout');
+
+            Route::post('/monev', 'storeMonev')->middleware('role:user')->name('monev.store');
+            Route::delete('/monev/{id}', 'destroyMonev')->middleware('role:admin,user')->name('monev.destroy');
+            Route::get('/{id}/monev', 'getMonevDetail')->name('monev');
+        });
+
+        // Rekap, cetak, dan tinjauan bukti presensi
+        Route::get('/recap', [AttendanceRecapController::class, 'recap'])->name('recap');
+        Route::get('/print', [AttendanceRecapController::class, 'printRecap'])->name('print');
+        Route::patch('/{attendance}/review', [AttendanceReviewController::class, 'update'])
+            ->middleware('role:admin,supervisor')
+            ->name('review');
+
+        Route::controller(AttendanceSettingsController::class)->group(function () {
+            // Pengaturan lokasi dan jam reguler
+            Route::get('/settings', 'settings')->name('settings');
+            Route::post('/settings', 'updateSettings')->name('settings.update');
+            Route::post('/calibrate-office', 'calibrateOffice')->name('calibrate');
+
+            // Hari libur, peringatan, dan agenda Kanwil
+            Route::post('/holidays', 'saveHoliday')->name('holidays.store');
+            Route::delete('/holidays/{date}', 'deleteHoliday')
+                ->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}')
+                ->name('holidays.destroy');
+
+            Route::middleware('role:admin')->group(function () {
+                Route::post('/commemorations', 'saveCommemoration')->name('commemorations.store');
+                Route::delete('/commemorations/{id}', 'deleteCommemoration')
+                    ->whereNumber('id')
+                    ->name('commemorations.destroy');
+
+                Route::post('/agendas', 'saveAgenda')->name('agendas.store');
+                Route::delete('/agendas/{date}', 'deleteAgenda')
+                    ->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}')
+                    ->name('agendas.destroy');
+            });
+        });
+    });
+    // AKHIR Presensi, Monev, rekap, dan kalender
+
+    // AWAL Akses berkas privat melalui controller terotorisasi
+    Route::get('/photo-preview/{path}', PhotoPreviewController::class)
+        ->where('path', '.+')
+        ->name('photo.preview');
+    // AKHIR Akses berkas privat melalui controller terotorisasi
 });
+// AKHIR Area aplikasi dengan autentikasi, sesi, OTP, dan batas akses Outsourcing

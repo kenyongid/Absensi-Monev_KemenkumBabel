@@ -21,6 +21,8 @@ class DashboardController extends Controller
         $this->middleware('auth');
     }
 
+    // AWAL Ringkasan kehadiran per tanggal
+    // Periksa cakupan perusahaan pada HTML dan respons statistik.
     public function index(Request $request)
     {
         $user = $request->user();
@@ -188,7 +190,10 @@ class DashboardController extends Controller
             'allMonevActivitiesToday' => $allMonevActivitiesToday,
         ]);
     }
+    // AKHIR Ringkasan kehadiran per tanggal
 
+    // AWAL Laporan harian dan filter tanggal
+    // Gunakan tanggal kerja yang sama dengan Ringkasan dan sertakan sidik dokumen.
     /**
      * Download / Cetak PDF Rekap Aktivitas Harian
      */
@@ -258,13 +263,12 @@ class DashboardController extends Controller
 
         // Tanda Tangan QR Code Digital untuk Laporan Harian
         $todayText = $date->locale('id')->translatedFormat('l, d F Y');
-        return view('attendance.print_today', [
+        return \App\Support\ReportVerification::render('attendance.print_today', [
             'title' => 'Laporan Harian Aktivitas Pegawai Non-ASN',
             'todayFormatted' => $todayText,
             'office' => $office,
             'recap' => $recap,
-            ...\App\Support\ReportVerification::make('daily', 120),
-        ]);
+        ], 'daily', 120);
     }
 
     private function reportDate(Request $request): Carbon
@@ -278,4 +282,5 @@ class DashboardController extends Controller
             ? Carbon::parse($validated['date'], WorkCalendar::TIMEZONE)
             : $today;
     }
+    // AKHIR Laporan harian dan filter tanggal
 }

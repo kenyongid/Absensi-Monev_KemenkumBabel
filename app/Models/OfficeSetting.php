@@ -15,7 +15,7 @@ class OfficeSetting extends Model
         'longitude',
         'radius_meters',
         'check_in_start',
-        'check_in_end',
+        'check_in_end', // Batas tepat waktu. Absen masuk setelahnya tetap dicatat sebagai terlambat.
         'check_out_start',
     ];
 

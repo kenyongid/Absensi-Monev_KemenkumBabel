@@ -12,6 +12,7 @@
     @endphp
 
     <section class="max-w-5xl mx-auto py-4">
+        {{-- AWAL Form ubah profil pegawai --}}
         <form action="{{ route('users.profile.update') }}" method="POST" enctype="multipart/form-data"
             class="bg-white rounded-2xl border border-blue-200 p-4 sm:p-6 shadow-sm">
             @csrf
@@ -100,8 +101,10 @@
 
             <button type="submit" class="app-action mt-5">Simpan profil</button>
         </form>
+        {{-- AKHIR Form ubah profil pegawai --}}
 
         @if(in_array($user->role, ['supervisor', 'user'], true))
+            {{-- AWAL Form ganti kata sandi dari profil --}}
             <form action="{{ route('users.profile.password') }}" method="POST"
                 class="mt-5 rounded-2xl border border-blue-200 bg-white p-4 shadow-sm sm:p-6" aria-labelledby="password-title">
                 @csrf
@@ -131,6 +134,7 @@
                 </div>
                 <button type="submit" class="app-action mt-4">Simpan kata sandi</button>
             </form>
+            {{-- AKHIR Form ganti kata sandi dari profil --}}
         @endif
     </section>
 

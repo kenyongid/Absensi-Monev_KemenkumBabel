@@ -4,11 +4,13 @@ const appIntro = document.querySelector('[data-app-intro]');
 if (appIntro) {
     const dismissIntro = () => { appIntro.hidden = true; };
     appIntro.hidden = false;
+    playLoginTone();
     setTimeout(dismissIntro, 1000);
     for (const event of ['pointerdown', 'keydown', 'submit']) {
         document.addEventListener(event, dismissIntro, { once: true });
     }
 }
+if (document.querySelector('[data-login-failure]')) playLoginTone(true);
 
 const logoutForm = document.getElementById('logout-form');
 if (logoutForm) {
@@ -111,20 +113,31 @@ if (submitProgress) {
         pendingForm = form;
         form.setAttribute('aria-busy', 'true');
         showProgress(form.dataset.submitMessage || 'Sedang menyimpan…');
-        if (form.hasAttribute('data-login-sound')) playLoginTone();
     });
 
     window.addEventListener('pageshow', clearProgress);
 }
 
-function playLoginTone() {
+async function playLoginTone(failed = false) {
     const Audio = window.AudioContext || window.webkitAudioContext;
     if (!Audio) return;
 
     try {
         const audio = new Audio();
+        if (audio.state === 'suspended') {
+            const timer = setTimeout(() => { audio.close().catch(() => {}); }, 350);
+            try {
+                await audio.resume();
+            } finally {
+                clearTimeout(timer);
+            }
+        }
+        if (audio.state !== 'running') return;
         const start = audio.currentTime;
-        const notes = [
+        const notes = failed ? [
+            { frequency: 310, offset: 0, duration: .085 },
+            { frequency: 225, offset: .115, duration: .205 },
+        ] : [
             { frequency: 523.25, offset: 0, duration: .36 },
             { frequency: 659.25, offset: .16, duration: .40 },
             { frequency: 783.99, offset: .32, duration: .50 },
@@ -132,12 +145,20 @@ function playLoginTone() {
         ];
         notes.forEach(({ frequency, offset, duration }, index) => {
             const tone = audio.createOscillator();
+            if (failed) tone.type = 'square';
             const volume = audio.createGain();
             const onset = start + offset;
             const end = onset + duration;
             tone.frequency.value = frequency;
             volume.gain.setValueAtTime(0, onset);
-            volume.gain.linearRampToValueAtTime(.035, onset + .025);
+            if (failed) {
+                tone.frequency.setValueAtTime(frequency, onset);
+                tone.frequency.exponentialRampToValueAtTime(frequency * .8, end);
+                volume.gain.linearRampToValueAtTime(.018, onset + .006);
+                volume.gain.setValueAtTime(.018, end - .025);
+            } else {
+                volume.gain.linearRampToValueAtTime(.035, onset + .025);
+            }
             volume.gain.exponentialRampToValueAtTime(.001, end);
             tone.connect(volume).connect(audio.destination);
             if (index === notes.length - 1) {
@@ -180,13 +201,14 @@ function addMobilePagination(table, scrollArea) {
     const pageSize = 8;
     let currentPage = 1;
 
-    const controls = document.createElement('div');
+    const controls = document.createElement('nav');
     controls.className = 'table-pages';
+    controls.setAttribute('aria-label', 'Halaman daftar pegawai');
     controls.hidden = true;
-    controls.innerHTML = '<button type="button">Sebelumnya</button><span aria-live="polite"></span><button type="button">Berikutnya</button>';
+    controls.innerHTML = '<button type="button">Sebelumnya</button><span class="table-pages-position" aria-hidden="true"></span><button type="button">Berikutnya</button><span class="table-pages-count" aria-live="polite"></span>';
     scrollArea.after(controls);
 
-    const [previous, status, next] = controls.children;
+    const [previous, position, next, count] = controls.children;
     const rows = Array.from(table.tBodies).flatMap(body => Array.from(body.rows))
         .filter(row => row.cells.length > 1);
 
@@ -198,10 +220,14 @@ function addMobilePagination(table, scrollArea) {
         const pageRows = new Set(visible.slice(firstRow, firstRow + pageSize));
 
         rows.forEach(row => row.classList.toggle('is-outside-page', mobile.matches && !pageRows.has(row)));
-        controls.hidden = !mobile.matches || pageCount < 2;
+        controls.hidden = !mobile.matches || visible.length === 0;
+        controls.classList.toggle('table-pages-single', pageCount === 1);
         previous.disabled = currentPage === 1;
         next.disabled = currentPage === pageCount;
-        status.textContent = `Halaman ${currentPage} dari ${pageCount}`;
+        position.textContent = `${currentPage} / ${pageCount}`;
+        count.textContent = visible.length
+            ? `${firstRow + 1}–${Math.min(firstRow + pageSize, visible.length)} dari ${visible.length} pegawai`
+            : '0 pegawai';
     }
 
     previous.addEventListener('click', () => {

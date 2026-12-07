@@ -1,5 +1,6 @@
 {{-- Filter Bar --}}
 <div class="bg-white border rounded-xl p-4 shadow-sm mb-6 flex flex-wrap items-center justify-between gap-4">
+    {{-- AWAL Form filter daftar izin dan cuti --}}
     <form action="" method="GET" class="flex flex-wrap items-center gap-3">
         <input type="search" name="search" aria-label="Cari nama pemohon"
             value="{{ request()->string('search') }}" placeholder="Cari nama pemohon"
@@ -48,6 +49,7 @@
             </div>
         @endif
     </form>
+    {{-- AKHIR Form filter daftar izin dan cuti --}}
 
     <span class="text-xs text-gray-500 font-medium">
         Menampilkan {{ $administrations->total() }} total pengajuan

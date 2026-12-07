@@ -1,3 +1,4 @@
+{{-- AWAL Tabel Ringkasan pegawai sakit --}}
 {{-- ========================================================================= --}}
 {{-- Tab 5: Sakit (Surat Dokter)                                               --}}
 {{-- ========================================================================= --}}
@@ -18,7 +19,7 @@
             </span>
         </div>
         <div class="overflow-x-auto">
-            <table data-dashboard-attendance data-mobile-pages class="w-full border-collapse text-left text-sm">
+            <table data-dashboard-attendance data-mobile-pages class="dashboard-attendance-table w-full border-collapse text-left text-sm">
                 <thead class="bg-gray-100 text-gray-700 text-xs uppercase font-extrabold">
                     <tr>
                         <th class="py-3 px-4">Pegawai</th>
@@ -31,15 +32,15 @@
                 <tbody class="divide-y divide-gray-200">
                     @forelse($listSakit as $item)
                         <tr data-division="{{ $item['employee']->role?->id ?? 'unassigned' }}" class="hover:bg-pink-50/30 transition">
-                            <td class="py-3.5 px-4 font-bold text-gray-900">{{ $item['employee']->user->name }}</td>
-                            <td class="py-3.5 px-4 text-xs font-semibold text-gray-600">{{ $item['employee']->role?->name }}</td>
-                            <td class="py-3.5 px-4 text-center">
+                            <td data-column="Pegawai" class="py-3.5 px-4 font-bold text-gray-900">{{ $item['employee']->user->name }}</td>
+                            <td data-column="Divisi" class="py-3.5 px-4 text-xs font-semibold text-gray-600">{{ $item['employee']->role?->name }}</td>
+                            <td data-column="Status" class="py-3.5 px-4 text-center">
                                 <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-pink-100 text-pink-800 border border-pink-300">
                                     Sakit (Surat Dokter)
                                 </span>
                             </td>
-                            <td class="py-3.5 px-4 text-xs text-gray-700 max-w-sm">{{ $item['reason'] }}</td>
-                            <td class="py-3.5 px-4 text-center">
+                            <td data-column="Diagnosa / Alasan Sakit" class="py-3.5 px-4 text-xs text-gray-700 max-w-sm">{{ $item['reason'] }}</td>
+                            <td data-column="Bukti Surat Dokter" class="py-3.5 px-4 text-center">
                                 @if($item['attachment'])
                                     <button type="button" data-dashboard-photo="{{ route('photo.preview', ['path' => $item['attachment'], 'original' => 1]) }}" data-photo-title="Surat Sakit Dokter: {{ $item['employee']->user->name }}"
                                         class="btn-colorful px-3 py-1.5 bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-700 hover:to-rose-700 text-white rounded-xl text-xs font-bold transition shadow-sm border border-transparent">
@@ -60,3 +61,4 @@
         </div>
     </div>
 </div>
+{{-- AKHIR Tabel Ringkasan pegawai sakit --}}

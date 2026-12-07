@@ -137,6 +137,50 @@
 :is(a, button).app-action-secondary { color: var(--brand-blue); background: #fff; border-color: #aabbd3; }
 .app-action-secondary:hover:not(:disabled) { background: #eaf1fb; color: var(--brand-blue); }
 .swal2-actions.app-logout-actions { gap: .65rem; }
+.swal2-actions.leave-confirm-actions { gap: .65rem; }
+.leave-decision-group {
+    display: inline-grid;
+    grid-template-columns: repeat(2, 4.25rem);
+    gap: .35rem;
+}
+.app-action.leave-decision {
+    width: 100%;
+    min-height: 32px;
+    padding: .25rem .4rem;
+    font-size: .75rem;
+    white-space: nowrap;
+}
+.app-content .leave-table :is(th, td) {
+    min-width: 0;
+    padding: .65rem .7rem;
+    vertical-align: middle;
+}
+.leave-table :is(.leave-table-description, .leave-table-note) { overflow-wrap: anywhere; }
+.leave-table .leave-table-note { max-width: 10rem; white-space: normal; }
+.leave-table-actions { width: 1%; }
+.leave-print-button {
+    min-height: 32px;
+    padding: .25rem .55rem;
+    white-space: nowrap;
+}
+.leave-print-button svg { flex: none; }
+@media (max-width: 767px) {
+    .leave-decision-group { grid-template-columns: repeat(2, 4rem); }
+    .app-action.leave-decision { min-height: 40px; }
+    .app-content .leave-table :is(th, td) { padding: .5rem; }
+    .app-content .leave-table .leave-table-description { min-width: 8rem; }
+    .leave-table .leave-table-note { max-width: 7rem; }
+    .leave-print-button { min-height: 40px; }
+}
+button.app-action.app-action-success {
+    background: #166b47;
+    border-color: #166b47;
+    color: #fff;
+}
+button.app-action.app-action-success:hover:not(:disabled) {
+    background: #105337;
+    border-color: #105337;
+}
 button.app-action.app-action-danger {
     gap: .375rem;
     background: #a61942;
@@ -189,17 +233,78 @@ button:disabled { cursor: not-allowed; opacity: .65; }
     color: white;
 }
 .table-pages {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .65rem;
-    justify-content: center;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: .4rem .5rem;
     align-items: center;
     padding: .75rem;
+    border-top: 1px solid #dce5f1;
+    background: #f8fafc;
+    text-align: center;
+}
+.table-pages button {
+    min-height: 44px;
+    min-width: 0;
+    padding: .4rem .2rem;
+    font-size: .75rem;
+    overflow-wrap: anywhere;
+}
+.table-pages-position {
+    min-width: 3rem;
     color: var(--brand-blue);
     font-size: .875rem;
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 }
+.table-pages-count {
+    grid-column: 1 / -1;
+    color: #475569;
+    font-size: .75rem;
+}
+.table-pages-single :is(button, .table-pages-position) { display: none; }
 .table-pages button:disabled { background: #e4ebf6; color: #364e70; }
 .table-pages[hidden], tr.is-outside-page { display: none; }
+
+.dashboard-attendance-table :is(th, td) { padding: .75rem .85rem; vertical-align: middle; }
+.dashboard-attendance-table th {
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: normal;
+    text-transform: none;
+}
+.dashboard-attendance-table td[data-column] { overflow-wrap: anywhere; }
+.dashboard-attendance-table td[data-column="Pegawai"] { min-width: 8.5rem; }
+.dashboard-attendance-table img { flex: none; }
+
+@media (max-width: 767px) {
+    .dashboard-attendance-table, .dashboard-attendance-table tbody { display: block; }
+    .dashboard-attendance-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .dashboard-attendance-table tbody tr[data-division]:not([hidden]):not(.is-outside-page) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .65rem .8rem;
+        padding: .85rem;
+    }
+    .dashboard-attendance-table td[data-column] { min-width: 0; padding: 0; text-align: left; }
+    .dashboard-attendance-table td[data-column]::before {
+        content: attr(data-column);
+        display: block;
+        margin-bottom: .2rem;
+        color: #526781;
+        font-size: .7rem;
+        font-weight: 650;
+    }
+    .dashboard-attendance-table td[data-column="Pegawai"] { grid-column: 1 / -1; }
+    .dashboard-attendance-table td[data-column="Pegawai"]::before { content: none; }
+    .dashboard-attendance-table td[data-column$="Izin"]:not([data-column="Kategori Izin"]),
+    .dashboard-attendance-table td[data-column="Diagnosa / Alasan Sakit"],
+    .dashboard-attendance-table td[data-column="Jam masuk dan pulang"] { grid-column: 1 / -1; }
+    .dashboard-attendance-table tbody tr:not([data-division]):not(.hidden) { display: block; }
+    .dashboard-attendance-table td[colspan]:not([data-column]) { display: block; }
+    .dashboard-attendance-table [data-dashboard-photo] img,
+    .dashboard-attendance-table img[data-dashboard-photo] { width: 4rem; height: 4rem; border-radius: .6rem; }
+}
 
 
 @media (max-width: 767px) {
@@ -259,6 +364,39 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .report-summary > div { padding: .85rem 1rem; background: #fff; }
 .report-summary dt { color: #455a75; font-size: .875rem; }
 .report-summary dd { margin-top: .25rem; color: #10294f; font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.recap-mobile-label { display: none; }
+.recap-evidence-photo { flex: none; }
+
+@media (max-width: 767px) {
+    .attendance-recap-table,
+    .attendance-recap-table tbody { display: block; }
+    .attendance-recap-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .attendance-recap-table tbody tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .75rem;
+        padding: .9rem;
+    }
+    .attendance-recap-table tbody td { min-width: 0; padding: 0; }
+    .attendance-recap-table .recap-row-number { display: none; }
+    .attendance-recap-table :is(.recap-row-date, .recap-row-name, .recap-row-status, .recap-row-monev, td[colspan]) {
+        grid-column: 1 / -1;
+    }
+    .attendance-recap-table :is(.recap-row-status, .recap-row-monev) { text-align: left; }
+    .recap-row-name { overflow-wrap: anywhere; }
+    .attendance-recap-table .recap-evidence {
+        padding: .55rem;
+        border: 1px solid #dbe4ef;
+        border-radius: .6rem;
+        background: #f8fafc;
+        text-align: left;
+    }
+    .recap-mobile-label { display: block; margin-bottom: .35rem; color: #10294f; font-size: .75rem; font-weight: 650; }
+    .recap-evidence-content { flex-direction: column; align-items: stretch; }
+    .recap-evidence-photo { width: 100%; }
+    .recap-evidence-photo img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: contain; background: #e2e8f0; }
+}
 
 .app-flash { padding: .75rem 1rem; border-bottom: 1px solid; }
 .app-flash-success { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }

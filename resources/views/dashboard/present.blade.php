@@ -1,3 +1,4 @@
+{{-- AWAL Tabel Ringkasan pegawai hadir --}}
 {{-- ========================================================================= --}}
 {{-- Tab 3: Masuk (Hadir)                                                      --}}
 {{-- ========================================================================= --}}
@@ -13,7 +14,7 @@
             </span>
         </div>
         <div class="overflow-x-auto">
-            <table data-dashboard-attendance data-mobile-pages class="w-full border-collapse text-left text-sm">
+            <table data-dashboard-attendance data-mobile-pages class="dashboard-attendance-table w-full border-collapse text-left text-sm">
                 <thead class="bg-gray-100 text-gray-700 text-xs uppercase font-extrabold">
                     <tr>
                         <th class="py-3 px-4">Pegawai</th>
@@ -28,20 +29,20 @@
                 <tbody class="divide-y divide-gray-200">
                     @forelse($listMasuk as $item)
                         <tr data-division="{{ $item['employee']->role?->id ?? 'unassigned' }}" class="hover:bg-gray-50 transition">
-                            <td class="py-3.5 px-4 font-bold text-gray-900">{{ $item['employee']->user->name }}</td>
-                            <td class="py-3.5 px-4 text-xs font-semibold text-gray-600">{{ $item['employee']->role?->name }}</td>
-                            <td class="py-3.5 px-4 text-center font-bold text-gray-800">
+                            <td data-column="Pegawai" class="py-3.5 px-4 font-bold text-gray-900">{{ $item['employee']->user->name }}</td>
+                            <td data-column="Divisi" class="py-3.5 px-4 text-xs font-semibold text-gray-600">{{ $item['employee']->role?->name }}</td>
+                            <td data-column="Waktu Masuk" class="py-3.5 px-4 text-center font-bold text-gray-800">
                                 {{ substr($item['attendance']->check_in_time, 0, 5) }} WIB
                             </td>
-                            <td class="py-3.5 px-4 text-center">
+                            <td data-column="Status" class="py-3.5 px-4 text-center">
                                 <span class="px-2.5 py-1 rounded-full text-xs font-bold {{ $item['attendance']->check_in_status === 'tepat_waktu' ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-amber-100 text-amber-800 border border-amber-300' }}">
                                     {{ $item['status_label'] }}
                                 </span>
                             </td>
-                            <td class="py-3.5 px-4 text-center text-xs">
+                            <td data-column="Waktu Pulang" class="py-3.5 px-4 text-center text-xs">
                                 {{ $item['attendance']->check_out_time ? substr($item['attendance']->check_out_time, 0, 5) . ' WIB' : 'Belum Pulang' }}
                             </td>
-                            <td class="py-3.5 px-4 text-center">
+                            <td data-column="Foto Wajah" class="py-3.5 px-4 text-center">
                                 @if($item['attendance']->check_in_photo)
                                     <img loading="lazy" decoding="async" src="{{ route('photo.preview', ['path' => $item['attendance']->check_in_photo]) }}"
                                         class="size-11 mx-auto rounded-full object-cover border-2 border-emerald-500 cursor-pointer shadow hover:scale-110 transition"
@@ -50,7 +51,7 @@
                                     <span class="text-xs text-gray-400">-</span>
                                 @endif
                             </td>
-                            <td class="py-3.5 px-4 text-xs">
+                            <td data-column="Aktivitas Monev" class="py-3.5 px-4 text-xs">
                                 @if(isset($item['monev_activities']) && $item['monev_activities']->isNotEmpty())
                                     <div class="flex items-center gap-2">
                                         <span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-bold text-[11px]">
@@ -76,3 +77,4 @@
         </div>
     </div>
 </div>
+{{-- AKHIR Tabel Ringkasan pegawai hadir --}}

@@ -1,51 +1,37 @@
 <x-layouts.layout :title="$title" :active="$active">
-    <div class="max-w-4xl mx-auto py-8 px-4">
-        <!-- Top Status Alert Banner -->
-        <div class="bg-gradient-to-r from-amber-500 via-amber-600 to-orange-600 text-white rounded-2xl p-6 shadow-xl mb-6">
-            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div class="flex items-center gap-3">
-                    <div class="size-12 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white shrink-0 shadow-inner">
-                        <svg class="size-7 animate-spin" style="animation-duration: 3s;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                    </div>
-                    <div>
-                        <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-white/25 backdrop-blur-sm text-amber-50 mb-1">
-                            <span class="size-2 rounded-full bg-yellow-300 animate-ping"></span>
-                            HALAMAN TUNGGU PERSETUJUAN
-                        </div>
-                        <h1 class="text-2xl font-black tracking-tight">Pengajuan Izin Sedang Diproses</h1>
-                        <p class="text-amber-100 text-xs sm:text-sm mt-0.5">
-                            Permohonan Anda telah tersimpan di sistem dan sedang menunggu verifikasi serta persetujuan dari pimpinan / admin.
-                        </p>
-                    </div>
-                </div>
+    <div class="mx-auto max-w-4xl py-3 sm:px-4 sm:py-8">
+        @include('administration.partials.annual-leave-balance')
 
-                <div class="flex items-center gap-2 self-stretch sm:self-auto justify-end">
-                    <a href="{{ route('attendance.index') }}" 
-                        class="px-4 py-2 bg-white/20 hover:bg-white/30 backdrop-blur-md text-white text-xs font-bold rounded-xl border border-white/30 transition flex items-center gap-1.5 shadow-sm">
-                        <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-                        </svg>
-                        Ke Absensi
-                    </a>
-                </div>
+        <header class="mb-4 flex items-start gap-2.5 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-600 to-orange-600 p-3.5 text-white shadow-xl sm:mb-6 sm:items-center sm:gap-3 sm:p-6">
+            <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/20 shadow-inner sm:size-12 sm:rounded-2xl" aria-hidden="true">
+                <svg class="size-5 motion-safe:animate-spin sm:size-7" style="animation-duration: 3s;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </span>
+            <div class="min-w-0">
+                <span class="mb-1 inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/25 px-2 py-1 text-[10px] font-bold leading-tight text-amber-50 sm:text-xs">
+                    <span class="size-1.5 shrink-0 rounded-full bg-yellow-300 motion-safe:animate-ping sm:size-2" aria-hidden="true"></span>
+                    HALAMAN TUNGGU PERSETUJUAN
+                </span>
+                <h1 class="text-lg font-black leading-tight tracking-tight sm:text-2xl">Pengajuan Izin Sedang Diproses</h1>
+                <p class="mt-1 text-xs leading-relaxed text-white sm:text-sm">
+                    Permohonan Anda sudah tersimpan dan menunggu persetujuan dari pimpinan atau admin.
+                </p>
             </div>
-        </div>
+        </header>
 
-        <!-- Detail Permohonan Card -->
-        <div class="bg-white border-2 border-amber-200/80 rounded-2xl shadow-md overflow-hidden mb-8">
-            <div class="p-5 bg-amber-50/50 border-b border-amber-200/60 flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                    <span class="size-3 rounded-full bg-amber-500 animate-pulse"></span>
-                    <h2 class="font-bold text-gray-800 text-base">Rincian Pengajuan yang Sedang Menunggu</h2>
-                </div>
-                <span class="px-3 py-1 bg-amber-100 border border-amber-300 text-amber-800 text-xs font-bold rounded-full">
+        <section class="mb-6 overflow-hidden rounded-2xl border-2 border-amber-200/80 bg-white shadow-md" aria-labelledby="leave-request-details">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200/60 bg-amber-50/50 px-3.5 py-3 sm:p-5">
+                <h2 id="leave-request-details" class="flex items-start gap-2 text-sm font-bold text-gray-800 sm:text-base">
+                    <span class="mt-1.5 size-2 shrink-0 rounded-full bg-amber-500" aria-hidden="true"></span>
+                    Rincian Pengajuan yang Sedang Menunggu
+                </h2>
+                <span class="rounded-full border border-amber-300 bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800">
                     Status: Menunggu Persetujuan
                 </span>
             </div>
 
-            <div class="p-6 space-y-5">
+            <div class="space-y-4 p-4 sm:p-5">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <!-- Kategori Izin -->
                     <div class="bg-gray-50 p-4 rounded-xl border">
@@ -70,7 +56,7 @@
                 <!-- Alasan / Uraian -->
                 <div class="bg-gray-50 p-4 rounded-xl border">
                     <span class="text-xs text-gray-500 font-medium">Alasan / Uraian Keperluan Izin:</span>
-                    <p class="text-sm text-gray-800 mt-1 leading-relaxed whitespace-pre-line font-normal">
+                    <p class="text-sm mt-1 whitespace-pre-line break-words font-normal leading-relaxed text-gray-800">
                         {{ $pendingLeave->description }}
                     </p>
                 </div>
@@ -136,30 +122,30 @@
                 </div>
 
                 <!-- Tombol Aksi: Batalkan Pengajuan -->
-                <div class="pt-4 border-t flex flex-wrap items-center justify-between gap-3">
+                <div class="grid gap-2 border-t pt-4 sm:grid-cols-[1fr_auto_auto] sm:items-center">
                     <p class="text-xs text-gray-500">
-                        * Jika terdapat kesalahan data atau ingin mengubah jadwal, Anda dapat membatalkan pengajuan ini.
+                        Jika perlu mengubah jadwal atau memperbaiki data, batalkan pengajuan ini.
                     </p>
+                    <a href="{{ route('attendance.index') }}" class="app-action app-action-secondary min-h-11 w-full text-center sm:w-auto">
+                        Kembali ke Absensi
+                    </a>
+                    {{-- AWAL Form pembatalan pengajuan oleh pemohon --}}
                     <form action="{{ route('administration.destroy', $pendingLeave->id) }}" method="POST" 
-                        onsubmit="return confirm('Apakah Anda yakin ingin membatalkan pengajuan izin ini?')">
+                        data-leave-confirm="cancel">
                         @csrf
                         @method('DELETE')
-                        <button type="submit" 
-                            style="background-color: #e11d48; color: #ffffff !important; border: 2px solid #fda4af;"
-                            class="btn-colorful px-5 py-2.5 hover:bg-rose-700 text-white rounded-xl text-xs font-black shadow-md transition flex items-center gap-1.5 active:shadow-inner cursor-pointer">
-                            <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                            </svg>
+                        <button type="submit" class="app-action app-action-danger min-h-11 w-full text-center">
                             Batalkan Pengajuan
                         </button>
                     </form>
+                    {{-- AKHIR Form pembatalan pengajuan oleh pemohon --}}
                 </div>
             </div>
-        </div>
+        </section>
 
         <!-- Riwayat Izin Sebelumnya (Jika Ada) -->
         @if(isset($pastLeaves) && $pastLeaves->isNotEmpty())
-            <div class="bg-white border rounded-2xl p-6 shadow-sm">
+            <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
                 <h3 class="font-bold text-gray-800 text-sm mb-4 flex items-center gap-2">
                     <svg class="size-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -224,7 +210,7 @@
                 <img id="photoModalImg" src="" class="max-h-[75vh] object-contain rounded">
             </div>
             <div class="p-3 bg-gray-50 border-t flex justify-end">
-                <button type="button" onclick="closePhotoModal()" class="px-4 py-1.5 bg-gray-200 hover:bg-gray-300 text-gray-700 text-xs font-bold rounded-lg transition">
+                <button type="button" onclick="closePhotoModal()" class="app-action app-action-secondary min-h-11">
                     Tutup
                 </button>
             </div>
@@ -257,4 +243,5 @@
             }
         });
     </script>
+    <script src="{{ asset('js/administration.js') }}?v={{ filemtime(public_path('js/administration.js')) }}" defer></script>
 </x-layouts.layout>

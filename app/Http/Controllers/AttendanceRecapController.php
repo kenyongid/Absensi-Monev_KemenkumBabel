@@ -22,6 +22,8 @@ class AttendanceRecapController extends Controller
         $this->middleware('auth');
     }
 
+    // AWAL Rekap di layar
+    // Gabungkan presensi dan Monev per pegawai dan tanggal, lalu bagi hasil ke halaman.
     public function recap(Request $request)
     {
         $viewer = $request->user();
@@ -69,7 +71,10 @@ class AttendanceRecapController extends Controller
             ],
         ]);
     }
+    // AKHIR Rekap di layar
 
+    // AWAL Cetak rekap bulanan atau tahunan
+    // Pertahankan cakupan akses dan sertakan sidik dokumen.
     /**
      * Cetak Rekapan Absensi (Print View)
      */
@@ -106,17 +111,19 @@ class AttendanceRecapController extends Controller
         ])->values(), $attendances, $activities);
         $office = OfficeSetting::getActive();
 
-        return view('attendance.print', [
+        return \App\Support\ReportVerification::render('attendance.print', [
             ...$period,
             'title' => $period['yearly'] ? 'Cetak Rekap Tahunan Kehadiran & Monev' : 'Cetak Rekap Bulanan Kehadiran & Monev',
             'rows' => $rows,
             'office' => $office,
             'targetUser' => $targetUser,
             'selectedRole' => $selectedRole,
-            ...\App\Support\ReportVerification::make('recap', 120),
-        ]);
+        ], 'recap', 120);
     }
+    // AKHIR Cetak rekap bulanan atau tahunan
 
+    // AWAL Penyusun baris, periode, dan cakupan rekap
+    // Jaga kompatibilitas catatan lama dan pembatasan riwayat perusahaan.
     private function recapRows(\Illuminate\Support\Collection $days, \Illuminate\Support\Collection $attendances, \Illuminate\Support\Collection $activities): \Illuminate\Support\Collection
     {
         $dayKey = fn ($item) => $item->user_id . '_' . Carbon::parse($item->date)->toDateString();
@@ -193,4 +200,5 @@ class AttendanceRecapController extends Controller
             ->whereBetween('date', [$period['startDate'], $period['endDate']])
             ->when($period['selectedUserId'], fn ($query, $userId) => $query->where('user_id', $userId));
     }
+    // AKHIR Penyusun baris, periode, dan cakupan rekap
 }

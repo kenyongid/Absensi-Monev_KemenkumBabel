@@ -1,3 +1,4 @@
+{{-- AWAL Pengingat kelengkapan Monev dan absen pulang --}}
 @if($hasCheckedIn && !$attendanceClosed && (!$todayApprovedLeave || $monevDate !== $todayDate))
     @php($remainingMonev = max(0, $minCheckoutActivities - $activityCount))
     <aside class="mb-5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-slate-800"
@@ -29,3 +30,4 @@
         </ul>
     </aside>
 @endif
+{{-- AKHIR Pengingat kelengkapan Monev dan absen pulang --}}

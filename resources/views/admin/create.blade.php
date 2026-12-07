@@ -1,6 +1,7 @@
 <x-layouts.layout :title="$title" :active="$active">
     <main class="mx-auto max-w-3xl">
         <div class="rounded-xl border border-gray-200 bg-white p-4 sm:p-8">
+            {{-- AWAL Form tambah akun dan profil pegawai --}}
             <form action="{{ route('admin.store') }}" method="POST">
                 @csrf
                 <h1 class="font-semibold text-xl">Create New Account</h1>
@@ -126,6 +127,7 @@
                     </button>
                 </div>
             </form>
+            {{-- AKHIR Form tambah akun dan profil pegawai --}}
         </div>
     </main>
 </x-layouts.layout>

@@ -1,3 +1,4 @@
+{{-- AWAL Halaman pemantauan dan peninjauan izin --}}
 <x-layouts.layout :title="$title" :active="$active">
     <div class="max-w-7xl mx-auto">
         @include('administration.partials.header')
@@ -16,3 +17,4 @@
 
     <script src="{{ asset('js/administration.js') }}?v={{ filemtime(public_path('js/administration.js')) }}" defer></script>
 </x-layouts.layout>
+{{-- AKHIR Halaman pemantauan dan peninjauan izin --}}

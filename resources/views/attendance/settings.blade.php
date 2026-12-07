@@ -14,6 +14,7 @@
                 </div>
             </div>
 
+            {{-- AWAL Form pengaturan presensi --}}
             <form action="{{ route('attendance.settings.update') }}" method="POST" class="space-y-5">
                 @csrf
                 <div>
@@ -65,24 +66,7 @@
                     @error('radius_meters') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t">
-                    <div>
-                        <label for="check_in_start" class="block text-xs font-semibold text-gray-700 mb-1">Mulai absen masuk (WIB)</label>
-                        <input type="time" id="check_in_start" name="check_in_start" value="{{ old('check_in_start', $office->check_in_start) }}" required
-                            class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:outline-none">
-                    </div>
-                    <div>
-                        <label for="check_in_end" class="block text-xs font-semibold text-gray-700 mb-1">Batas masuk tepat waktu (WIB)</label>
-                        <input type="time" id="check_in_end" name="check_in_end" value="{{ old('check_in_end', $office->check_in_end) }}" required
-                            class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:outline-none">
-                    </div>
-                    <div>
-                        <label for="check_out_start" class="block text-xs font-semibold text-gray-700 mb-1">Mulai absen pulang (WIB)</label>
-                        <input type="time" id="check_out_start" name="check_out_start" value="{{ old('check_out_start', $office->check_out_start) }}" required
-                            class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:outline-none">
-                    </div>
-                </div>
-                <p class="text-xs text-gray-600">Jam ini berlaku untuk pegawai dengan jadwal reguler. Satpam mengikuti jam shift.</p>
+                @include('attendance.settings.schedule')
 
                 <div class="pt-6 border-t flex justify-end items-center gap-3">
                     <a href="{{ route('attendance.index') }}" 
@@ -98,6 +82,7 @@
                     </button>
                 </div>
             </form>
+            {{-- AKHIR Form pengaturan presensi --}}
         </div>
     </div>
 

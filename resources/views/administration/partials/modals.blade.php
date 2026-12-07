@@ -32,6 +32,7 @@
         <p id="reject-modal-description" class="mt-1 text-sm text-slate-700">Alasan penolakan akan ditampilkan kepada pegawai.</p>
     </header>
 
+    {{-- AWAL Form penolakan dan alasan wajib --}}
     <form id="rejectForm" method="POST" class="p-5">
         @csrf
         <label for="approver_note" class="mb-1 block text-sm font-semibold text-slate-800">Alasan penolakan</label>
@@ -45,4 +46,5 @@
             </button>
         </div>
     </form>
+    {{-- AKHIR Form penolakan dan alasan wajib --}}
 </dialog>

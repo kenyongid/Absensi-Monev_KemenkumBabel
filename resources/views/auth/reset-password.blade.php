@@ -1,6 +1,7 @@
 <x-layouts.auth :title="$title">
         <h1 id="auth-title">Atur ulang kata sandi</h1>
         <p class="login-description">Gunakan minimal 12 karakter untuk kata sandi baru.</p>
+        {{-- AWAL Form atur ulang kata sandi --}}
         <form method="POST" action="{{ route('password.update') }}" data-submit-message="Menyimpan kata sandi…">
             @csrf
             <input type="hidden" name="token" value="{{ $token }}">
@@ -21,4 +22,5 @@
                 <a href="{{ route('password.request') }}" class="app-action app-action-secondary">Minta tautan baru</a>
             </div>
         </form>
+        {{-- AKHIR Form atur ulang kata sandi --}}
 </x-layouts.auth>

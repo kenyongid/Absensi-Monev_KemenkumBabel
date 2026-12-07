@@ -1,11 +1,14 @@
 <x-layouts.layout :title="$title" :active="$active">
     <div class="mx-auto max-w-3xl my-5">
-        <div class="bg-white rounded-lg border-2 border-gray-200 p-6 shadow-sm">
-            <div class="flex items-center justify-between mb-4 border-b pb-3">
-                <h1 class="text-2xl font-bold text-gray-800">Edit Pengajuan Izin</h1>
+        <div class="rounded-lg border-2 border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+                <h1 class="text-xl font-bold text-gray-800 sm:text-2xl">Edit Pengajuan Izin</h1>
                 <span class="text-xs bg-yellow-100 text-yellow-800 px-3 py-1 rounded-full font-medium">Status: {{ ucfirst($administration->status) }}</span>
             </div>
 
+            @include('administration.partials.annual-leave-balance')
+
+            {{-- AWAL Form edit pengajuan izin dan cuti --}}
             <form action="{{ route('administration.update', $administration->id) }}" method="POST" enctype="multipart/form-data">
                 @csrf
                 @method('PUT')
@@ -28,20 +31,20 @@
                     <!-- Date Inputs -->
                     <div class="flex flex-col">
                         <label class="text-sm font-semibold text-gray-700 mb-1">Rentang Tanggal <span class="text-red-500">*</span></label>
-                        <div class="flex gap-4">
-                            <div class="w-1/2">
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <div class="min-w-0">
                                 <label for="start_date" class="text-xs text-gray-500">Mulai Tanggal:</label>
                                 <input type="date" name="start_date" id="start_date" 
-                                    class="w-full border px-3 py-2 text-sm rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400" 
+                                    class="w-full min-w-0 border px-3 py-2 text-base sm:text-sm rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400"
                                     required value="{{ old('start_date', $administration->start_date) }}">
                                 @error('start_date')
                                     <span class="text-red-600 text-xs mt-1">{{ $message }}</span>
                                 @enderror
                             </div>
-                            <div class="w-1/2">
+                            <div class="min-w-0">
                                 <label for="end_date" class="text-xs text-gray-500">Sampai Tanggal:</label>
                                 <input type="date" name="end_date" id="end_date" 
-                                    class="w-full border px-3 py-2 text-sm rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400" 
+                                    class="w-full min-w-0 border px-3 py-2 text-base sm:text-sm rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400"
                                     required value="{{ old('end_date', $administration->end_date) }}">
                                 @error('end_date')
                                     <span class="text-red-600 text-xs mt-1">{{ $message }}</span>
@@ -72,15 +75,15 @@
                             </div>
                         @endif
                         <input type="file" name="attachment" id="attachment" accept=".pdf,.jpg,.jpeg,.png"
-                            class="border px-3 py-2 text-sm rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 bg-gray-50">
+                            class="w-full min-w-0 border px-3 py-2 text-sm rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 bg-gray-50">
                         @error('attachment')
                             <span class="text-red-600 text-xs mt-1">{{ $message }}</span>
                         @enderror
                     </div>
 
                     <!-- Radio Option -->
-                    <div class="flex gap-4 pt-2">
-                        <div class="w-1/2">
+                    <div class="grid gap-3 pt-2 sm:grid-cols-2">
+                        <div class="min-w-0">
                             <label class="text-sm font-semibold text-gray-700 block mb-1">Membawa Laptop?</label>
                             <div class="flex border p-2 rounded-md bg-white space-x-4">
                                 <label class="flex items-center text-sm text-gray-700 cursor-pointer">
@@ -91,7 +94,7 @@
                                 </label>
                             </div>
                         </div>
-                        <div class="w-1/2">
+                        <div class="min-w-0">
                             <label class="text-sm font-semibold text-gray-700 block mb-1">Dapat Dihubungi?</label>
                             <div class="flex border p-2 rounded-md bg-white space-x-4">
                                 <label class="flex items-center text-sm text-gray-700 cursor-pointer">
@@ -105,17 +108,17 @@
                     </div>
 
                     <!-- Buttons -->
-                    <div class="flex justify-end space-x-4 pt-6 border-t">
-                        <a href="{{ route('administration.index') }}" 
-                            class="px-6 py-2 border border-gray-400 bg-white text-gray-700 rounded-md hover:bg-gray-100 font-medium text-sm">
-                            Batal
-                        </a>
-                        <button type="submit" class="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 font-medium text-sm shadow">
+                    <div class="grid gap-2 border-t pt-4 sm:flex sm:justify-end">
+                        <button type="submit" class="app-action min-h-11 text-center sm:order-2">
                             Simpan Perubahan
                         </button>
+                        <a href="{{ route('administration.index') }}" class="app-action app-action-secondary min-h-11 text-center">
+                            Kembali
+                        </a>
                     </div>
                 </div>
             </form>
+            {{-- AKHIR Form edit pengajuan izin dan cuti --}}
         </div>
     </div>
 </x-layouts.layout>

@@ -1,3 +1,4 @@
+{{-- AWAL Status izin dan cuti pada halaman presensi --}}
 @if($todayApprovedLeave)
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
         <div>
@@ -20,3 +21,4 @@
         <a href="{{ route('administration.index') }}" class="app-action app-action-secondary">Lihat pengajuan</a>
     </div>
 @endif
+{{-- AKHIR Status izin dan cuti pada halaman presensi --}}

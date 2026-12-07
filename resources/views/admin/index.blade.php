@@ -6,6 +6,7 @@
     <section aria-label="Daftar pegawai" class="w-full rounded-xl bg-white border">
         <!-- Search and Add Button -->
         <div class="admin-toolbar flex items-center justify-between mb-2 pt-3 px-6">
+            {{-- AWAL Form filter data pegawai --}}
             <form action="{{ route('admin.index') }}" method="GET" class="flex flex-wrap items-center gap-2">
                 <div class="relative flex items-center">
                     <input type="search" placeholder="Cari nama atau email" aria-label="Cari nama atau email"
@@ -32,6 +33,7 @@
                 </div>
                 <button type="submit" class="app-action">Cari</button>
             </form>
+            {{-- AKHIR Form filter data pegawai --}}
         </div>
 
         <!-- Table -->

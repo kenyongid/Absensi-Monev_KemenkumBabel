@@ -12,6 +12,8 @@ use Illuminate\Http\Request;
 
 class AuthController extends Controller
 {
+    // AWAL Form login dan pemeriksaan kredensial
+    // Akun yang wajib OTP menerima tantangan email sebelum mendapat sesi login.
     public function index()
     {
         return view('auth.login', ['title' => 'Masuk']);
@@ -55,6 +57,7 @@ class AuthController extends Controller
                 'user_id' => $staff->id,
                 'email' => $staff->email,
                 'password_version' => hash('sha256', $staff->password),
+                'access_version' => $staff->access_version,
                 'code' => Hash::make($code),
                 'expires' => now()->addMinutes(5)->timestamp,
                 'attempts' => 0,
@@ -70,7 +73,10 @@ class AuthController extends Controller
             'login' => 'Username atau kata sandi tidak cocok.',
         ])->withInput($request->only('username', 'remember'));
     }
+    // AKHIR Form login dan pemeriksaan kredensial
 
+    // AWAL Verifikasi OTP dan pembuatan sesi
+    // Periksa bahwa tantangan masih cocok dengan akun dan versi aksesnya.
     public function showVerification(Request $request)
     {
         if (!$request->session()->has('staff_login')) {
@@ -97,6 +103,7 @@ class AuthController extends Controller
         $request->session()->forget('staff_login');
         $staff = User::whereKey($challenge['user_id'])->whereNull('disabled_at')->whereIn('role', ['admin', 'supervisor'])->first();
         if (!$staff || ($challenge['email'] ?? null) !== $staff->email
+            || !array_key_exists('access_version', $challenge) || $challenge['access_version'] !== $staff->access_version
             || !hash_equals($challenge['password_version'], hash('sha256', $staff->password))) {
             return redirect()->route('login');
         }
@@ -114,7 +121,10 @@ class AuthController extends Controller
         $destination = Auth::user()->canMonitorAttendance() ? 'dashboard' : 'attendance.index';
         return redirect()->intended(route($destination));
     }
+    // AKHIR Verifikasi OTP dan pembuatan sesi
 
+    // AWAL Keluar dari sesi
+    // Hapus sesi dan perbarui token CSRF.
     public function logout(Request $request)
     {
         Auth::logout();
@@ -123,5 +133,6 @@ class AuthController extends Controller
 
         return redirect()->route('login');
     }
+    // AKHIR Keluar dari sesi
 }
 

@@ -18,8 +18,9 @@
                 @if($securityShifts)
                     Jam masuk dan pulang mengikuti shift Satpam.
                 @else
-                    Batas tepat waktu {{ substr($office->check_in_end, 0, 5) }} WIB ·
-                    Jam Pulang: <span class="font-medium text-gray-700">&ge; {{ $checkOutStartTime }}</span>
+                    Masuk mulai {{ $checkInStartTime }} WIB ·
+                    Tepat waktu sampai {{ substr($office->check_in_end, 0, 5) }} WIB ·
+                    Pulang mulai {{ $checkOutStartTime }} WIB
                 @endif
             </p>
         </div>

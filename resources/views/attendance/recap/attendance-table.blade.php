@@ -1,8 +1,9 @@
+{{-- AWAL Tabel rekap, pratinjau foto, dan aksi tinjauan --}}
 {{-- Table Data --}}
 <div class="bg-white border rounded-xl overflow-hidden shadow-sm">
     <h2 class="p-4 text-base font-bold text-gray-800">Catatan kehadiran dan kegiatan Monev</h2>
     <div class="overflow-x-auto">
-        <table class="w-full border-collapse text-left">
+        <table class="attendance-recap-table w-full border-collapse text-left">
             <thead class="bg-gray-100 text-gray-700 text-xs uppercase font-semibold">
                 <tr>
                     <th class="py-3 px-3">#</th>
@@ -22,25 +23,26 @@
                         $activities = $row['activities'];
                     @endphp
                     <tr class="hover:bg-gray-50 transition">
-                        <td class="py-3 px-3">{{ $rows->firstItem() + $index }}</td>
-                        <td class="py-3 px-3 whitespace-nowrap font-medium text-gray-900">
+                        <td class="recap-row-number py-3 px-3">{{ $rows->firstItem() + $index }}</td>
+                        <td class="recap-row-date py-3 px-3 whitespace-nowrap font-medium text-gray-900">
                             {{ $row['date']->locale('id')->translatedFormat('d M Y') }}
                             <div class="text-[11px] text-gray-500">
                                 {{ $row['date']->translatedFormat('l') }}
                             </div>
                         </td>
-                        <td class="py-3 px-3">
+                        <td class="recap-row-name py-3 px-3">
                             <div class="font-semibold text-gray-800">{{ $employee?->name ?? '—' }}</div>
                             <div class="text-xs text-gray-500">{{ $employee?->employee?->role?->name ?? 'Tenaga Non-ASN' }}</div>
                         </td>
-                        <td class="py-3 px-3 text-center">
+                        <td class="recap-evidence py-3 px-3 text-center">
+                            <span class="recap-mobile-label">Absen masuk</span>
                             @if($att?->check_in_time)
-                                <div class="flex items-center justify-center gap-2">
+                                <div class="recap-evidence-content flex items-center justify-center gap-2">
                                     @if($att->check_in_photo)
-                                        <button type="button" class="rounded-full" data-recap-photo="{{ route('photo.preview', ['path' => $att->check_in_photo, 'original' => 1]) }}"
+                                        <button type="button" class="recap-evidence-photo rounded-lg" data-recap-photo="{{ route('photo.preview', ['path' => $att->check_in_photo, 'original' => 1]) }}"
                                             aria-label="Foto masuk {{ $employee?->name }}">
                                             <img loading="lazy" decoding="async" src="{{ route('photo.preview', ['path' => $att->check_in_photo]) }}" alt=""
-                                                class="size-10 rounded-full border border-emerald-400 object-cover">
+                                                class="size-11 rounded-lg border border-emerald-400 object-cover">
                                         </button>
                                     @endif
                                     <div class="text-xs text-left">
@@ -54,26 +56,27 @@
                                 <span class="text-xs text-gray-400">-</span>
                             @endif
                         </td>
-                        <td class="py-3 px-3 text-center">
+                        <td class="recap-evidence py-3 px-3 text-center">
+                            <span class="recap-mobile-label">Absen pulang</span>
                             @if($att?->check_out_time)
-                                <div class="flex items-center justify-center gap-2">
+                                <div class="recap-evidence-content flex items-center justify-center gap-2">
                                     @if($att->check_out_photo)
-                                        <button type="button" class="rounded-full" data-recap-photo="{{ route('photo.preview', ['path' => $att->check_out_photo, 'original' => 1]) }}"
+                                        <button type="button" class="recap-evidence-photo rounded-lg" data-recap-photo="{{ route('photo.preview', ['path' => $att->check_out_photo, 'original' => 1]) }}"
                                             aria-label="Foto pulang {{ $employee?->name }}">
                                             <img loading="lazy" decoding="async" src="{{ route('photo.preview', ['path' => $att->check_out_photo]) }}" alt=""
-                                                class="size-10 rounded-full border border-indigo-400 object-cover">
+                                                class="size-11 rounded-lg border border-indigo-400 object-cover">
                                         </button>
                                     @endif
                                     <div class="text-xs text-left">
                                         <div class="font-bold text-gray-800">{{ Carbon\Carbon::parse($att->check_out_time)->format('H:i') }} WIB</div>
-                                        <div class="text-[10px] text-indigo-600 font-semibold">Tervalidasi</div>
+                                        <div class="text-[10px] text-indigo-600 font-semibold">Tercatat</div>
                                     </div>
                                 </div>
                             @else
                                 <span class="text-xs text-gray-500">{{ $att?->check_in_time ? 'Belum pulang' : '—' }}</span>
                             @endif
                         </td>
-                        <td class="py-3 px-3 text-center">
+                        <td class="recap-row-status py-3 px-3 text-center">
                             @if(!$att)
                                 <span class="text-xs text-gray-500">Tanpa catatan presensi</span>
                             @elseif($att->status === 'hadir')
@@ -97,8 +100,11 @@
                                     Alpha
                                 </span>
                             @endif
+                            @if($att?->check_in_time && in_array(auth()->user()->role, ['admin', 'supervisor'], true))
+                                @include('attendance.recap.review', ['record' => $att])
+                            @endif
                         </td>
-                        <td class="py-3 px-3 text-center">
+                        <td class="recap-row-monev py-3 px-3 text-center">
                             @if($activities->isNotEmpty())
                                 <button type="button" data-recap-monev="recap-monev-{{ $index }}"
                                     class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold rounded-xl border border-indigo-200 transition shadow-sm hover:shadow">
@@ -136,3 +142,4 @@
         </div>
     @endif
 </div>
+{{-- AKHIR Tabel rekap, pratinjau foto, dan aksi tinjauan --}}

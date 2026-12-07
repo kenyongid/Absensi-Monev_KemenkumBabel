@@ -17,7 +17,7 @@
             <button class="app-action app-action-secondary">Tutup</button>
         </form>
     </div>
-    <div class="flex justify-center bg-black p-4">
-        <img id="photoModalImg" alt="" class="max-h-[70vh] object-contain">
+    <div class="flex justify-center bg-black p-2 sm:p-4">
+        <img id="photoModalImg" alt="" class="max-h-[72dvh] w-full object-contain">
     </div>
 </dialog>

@@ -1,3 +1,4 @@
+{{-- AWAL Rincian Monev pada rekap --}}
 <p class="mb-4 border-b border-indigo-100 pb-3 text-sm text-slate-600">
     {{ $employee?->name ?? 'Pegawai Non-ASN' }} · {{ $row['date']->locale('id')->translatedFormat('l, d F Y') }}
 </p>
@@ -33,3 +34,4 @@
         </article>
     @endforeach
 </div>
+{{-- AKHIR Rincian Monev pada rekap --}}

@@ -1,14 +1,15 @@
 <x-layouts.auth :title="$title">
     <h1 id="auth-title">Masuk ke SAPA</h1>
 
-    <form method="POST" action="{{ route('authenticate') }}" id="login-form" data-submit-message="Sedang masuk…" data-login-sound>
+    {{-- AWAL Form masuk dengan username --}}
+    <form method="POST" action="{{ route('authenticate') }}" id="login-form" data-submit-message="Sedang masuk…">
         @csrf
         @if(session('status'))
             <p class="text-sm text-emerald-800" role="status">{{ session('status') }}</p>
         @endif
 
         @if($errors->any())
-            <p class="login-error" role="alert">{{ $errors->first() }}</p>
+            <p class="login-error" role="alert" data-login-failure>{{ $errors->first() }}</p>
         @endif
 
         <label for="username">Username</label>
@@ -36,4 +37,5 @@
             Lupa kata sandi?
         </a>
     </form>
+    {{-- AKHIR Form masuk dengan username --}}
 </x-layouts.auth>

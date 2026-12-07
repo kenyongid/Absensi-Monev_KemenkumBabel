@@ -8,6 +8,7 @@
             Tambah Catatan Kegiatan #{{ $activityCount + 1 }} dari 10:
         </h3>
 
+        {{-- AWAL Form pengisian Monev --}}
         <form id="monev-form" action="{{ route('attendance.monev.store', [], false) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
             @csrf
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -70,5 +71,6 @@
                 </button>
             </div>
         </form>
+        {{-- AKHIR Form pengisian Monev --}}
     </div>
 @endif

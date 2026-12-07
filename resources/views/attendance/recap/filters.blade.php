@@ -1,5 +1,6 @@
 {{-- Filter Bar --}}
 <div class="bg-white border rounded-xl p-4 shadow-sm mb-6">
+    {{-- AWAL Form filter periode dan pegawai pada rekap --}}
     <form action="" method="GET" class="flex flex-wrap items-center gap-4">
         {{-- Filter Bulan --}}
         <div class="flex items-center gap-2">
@@ -48,4 +49,5 @@
 
         <button type="submit" class="app-action">Tampilkan rekap</button>
     </form>
+    {{-- AKHIR Form filter periode dan pegawai pada rekap --}}
 </div>

@@ -1,10 +1,11 @@
+{{-- AWAL Tabel status izin dan cuti beserta aksi per peran --}}
 @php
     $limited = auth()->user()->role === 'outsourcing';
 @endphp
 {{-- Tabel Rekapitulasi Izin --}}
 <div class="bg-white border rounded-xl shadow-sm overflow-hidden">
     <div class="overflow-x-auto">
-        <table class="w-full border-collapse text-left">
+        <table class="leave-table w-full border-collapse text-left">
             <thead class="bg-gray-100 text-gray-700 text-xs uppercase font-bold tracking-wider">
                 <tr>
                     <th class="py-3.5 px-3">#</th>
@@ -57,9 +58,9 @@
                         </td>
 
                         @unless($limited)
-                        <td class="py-3 px-3 max-w-xs">
+                        <td class="leave-table-description py-3 px-3 max-w-xs">
                             <p class="text-xs text-gray-700 leading-relaxed">{{ $item->description }}</p>
-                            <div class="flex items-center gap-2 mt-1 text-[11px] text-gray-400">
+                            <div class="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-[11px] text-gray-400">
                                 <span>Bawa Laptop: {{ $item->bring_laptop ? 'Ya' : 'Tidak' }}</span>
                                 <span>&bull;</span>
                                 <span>Bisa Dihubungi: {{ $item->contacted ? 'Ya' : 'Tidak' }}</span>
@@ -114,7 +115,7 @@
                             @endif
 
                             @if(!$limited && $item->approver_note)
-                                <div class="text-[11px] text-gray-500 mt-1 italic max-w-xs truncate" title="{{ $limited ? '' : $item->approver_note }}">
+                                <div class="leave-table-note text-[11px] text-gray-500 mt-1 italic" title="{{ $limited ? '' : $item->approver_note }}">
                                     "{{ $item->approver_note }}"
                                 </div>
                             @endif
@@ -122,12 +123,12 @@
 
                         {{-- Aksi --}}
                         @unless($limited)
-                        <td class="py-3 px-3 text-center">
-                            <div class="flex items-center justify-center gap-1.5">
+                        <td class="leave-table-actions py-3 px-3 text-center">
+                            <div class="flex flex-wrap items-center justify-center gap-1.5">
                                 {{-- Tombol Cetak Bukti Izin (TTD QR) jika Disetujui --}}
                                 @if(!$limited && $item->status === 'approved')
                                     <a href="{{ route('administration.print', $item->id) }}" target="_blank"
-                                        class="btn-colorful px-3 py-1.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold shadow-md transition flex items-center gap-1.5 border border-transparent"
+                                        class="leave-print-button btn-colorful bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold shadow-md transition inline-flex items-center gap-1.5 border border-transparent"
                                         title="Cetak bukti izin dengan QR verifikasi">
                                         <svg class="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" /></svg>
                                         <span>Cetak bukti</span>
@@ -136,20 +137,17 @@
 
                                 {{-- Tombol Setujui / Tolak bagi Admin & Supervisor --}}
                                 @if(in_array(auth()->user()->role, ['admin', 'supervisor']) && $item->status === 'pending')
-                                    <form action="{{ route('administration.approve', $item->id) }}" method="POST" class="inline">
-                                        @csrf
-                                        <button type="submit" onclick="return confirm('Apakah Anda yakin ingin menyetujui pengajuan izin ini?')"
-                                            class="btn-colorful px-3 py-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl text-xs font-bold shadow-md transition border border-transparent">
-                                            Setujui
-                                        </button>
-                                    </form>
-
-                                    <button type="button" onclick="openRejectModal(this.dataset.rejectUrl)"
-                                        data-reject-url="{{ route('administration.reject', $item->id, false) }}" aria-haspopup="dialog"
-                                        class="app-action app-action-danger">
-                                        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-                                        Tolak
-                                    </button>
+                                    <div class="leave-decision-group">
+                                        {{-- AWAL Form persetujuan izin dan cuti --}}
+                                        <form action="{{ route('administration.approve', $item->id) }}" method="POST" data-leave-confirm="approve">
+                                            @csrf
+                                            <button type="submit" class="app-action app-action-success leave-decision">Setujui</button>
+                                        </form>
+                                        {{-- AKHIR Form persetujuan izin dan cuti --}}
+                                        <button type="button" onclick="openRejectModal(this.dataset.rejectUrl)"
+                                            data-reject-url="{{ route('administration.reject', $item->id, false) }}" aria-haspopup="dialog"
+                                            class="app-action app-action-danger leave-decision">Tolak</button>
+                                    </div>
                                 @endif
 
                                 @if($item->status === 'pending' && $item->user_id === auth()->id() && auth()->user()->canSubmitAttendance())
@@ -160,15 +158,16 @@
                                     </a>
                                 @endif
 
-                                @if(in_array(auth()->user()->role, ['admin', 'supervisor'], true) || (auth()->user()->role === 'user' && $item->user_id === auth()->id() && $item->status === 'pending'))
-                                    <form action="{{ route('administration.destroy', $item->id) }}" method="POST" class="inline">
+                                @if((in_array(auth()->user()->role, ['admin', 'supervisor'], true) && $item->status !== 'pending') || (auth()->user()->role === 'user' && $item->user_id === auth()->id() && $item->status === 'pending'))
+                                    {{-- AWAL Form hapus pengajuan yang sudah diputuskan --}}
+                                    <form action="{{ route('administration.destroy', $item->id) }}" method="POST" class="inline" data-leave-confirm="delete">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" onclick="return confirm('Hapus pengajuan izin atau cuti ini secara permanen?')"
-                                            class="rounded-lg px-2 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50">
+                                        <button type="submit" class="leave-print-button rounded-lg text-xs font-semibold text-rose-700 hover:bg-rose-50">
                                             Hapus
                                         </button>
                                     </form>
+                                    {{-- AKHIR Form hapus pengajuan yang sudah diputuskan --}}
                                 @endif
                             </div>
                         </td>
@@ -194,3 +193,4 @@
         </div>
     @endif
 </div>
+{{-- AKHIR Tabel status izin dan cuti beserta aksi per peran --}}

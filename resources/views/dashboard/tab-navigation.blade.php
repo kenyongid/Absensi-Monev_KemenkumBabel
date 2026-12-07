@@ -1,3 +1,4 @@
+{{-- AWAL Filter status dan divisi pada Ringkasan --}}
 <div class="dashboard-table-filters">
     <div class="dashboard-tabs" aria-label="Filter status pegawai" role="group">
     @foreach([
@@ -28,3 +29,4 @@
         </select>
     </div>
 </div>
+{{-- AKHIR Filter status dan divisi pada Ringkasan --}}

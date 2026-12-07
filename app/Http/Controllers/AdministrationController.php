@@ -38,6 +38,8 @@ class AdministrationController extends Controller
         ];
     }
 
+    // AWAL Daftar, notifikasi, dan form izin
+    // Pegawai membuka pengajuan miliknya. Pemantau hanya melihat data dalam cakupannya.
     /**
      * Endpoint API untuk mengecek jumlah pengajuan cuti yang masih pending
      */
@@ -90,7 +92,7 @@ class AdministrationController extends Controller
             'active' => 'administration',
             'categories' => self::getCategories(),
             'pastLeaves' => $pastLeaves,
-            'annualLeaveLimit' => self::ANNUAL_LEAVE_LIMIT,
+            'annualLeaveBalance' => $this->currentAnnualLeaveBalance($user),
         ]);
     }
 
@@ -122,6 +124,7 @@ class AdministrationController extends Controller
                     'pendingLeave' => $pendingLeave,
                     'categories' => self::getCategories(),
                     'pastLeaves' => $pastLeaves,
+                    'annualLeaveBalance' => $this->currentAnnualLeaveBalance($user),
                 ]);
             }
 
@@ -137,7 +140,7 @@ class AdministrationController extends Controller
                 'active' => 'administration',
                 'categories' => self::getCategories(),
                 'pastLeaves' => $pastLeaves,
-                'annualLeaveLimit' => self::ANNUAL_LEAVE_LIMIT,
+                'annualLeaveBalance' => $this->currentAnnualLeaveBalance($user),
             ]);
         }
 
@@ -194,7 +197,10 @@ class AdministrationController extends Controller
             'todayFormatted' => Carbon::now()->locale('id')->translatedFormat('l, d F Y'),
         ]);
     }
+    // AKHIR Daftar, notifikasi, dan form izin
 
+    // AWAL Pengajuan izin baru dan notifikasi
+    // Kunci akun sebelum memeriksa kuota. Kirim notifikasi setelah data tersimpan.
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -283,7 +289,10 @@ class AdministrationController extends Controller
             Log::warning('leave.notification_failed', ['leave_id' => $leaveId, 'exception' => $exception::class]);
         }
     }
+    // AKHIR Pengajuan izin baru dan notifikasi
 
+    // AWAL Edit pengajuan milik pegawai
+    // Pengajuan harus masih menunggu. Lampiran lama dipertahankan sampai perubahan tersimpan.
     public function edit($id)
     {
         $administration = Administration::findOrFail($id);
@@ -296,6 +305,7 @@ class AdministrationController extends Controller
             'title' => 'Edit Pengajuan Izin',
             'active' => 'administration',
             'categories' => self::getCategories(),
+            'annualLeaveBalance' => $this->currentAnnualLeaveBalance(auth()->user()),
         ]);
     }
 
@@ -360,7 +370,10 @@ class AdministrationController extends Controller
             return redirect()->back()->withInput();
         }
     }
+    // AKHIR Edit pengajuan milik pegawai
 
+    // AWAL Persetujuan izin dan sinkronisasi presensi
+    // Cek kuota serta benturan izin atau presensi sebelum menyetujui.
     public function approve(Request $request, $id)
     {
         if (!in_array(auth()->user()->role, ['admin', 'supervisor'])) {
@@ -403,8 +416,11 @@ class AdministrationController extends Controller
         notify()->success('Pengajuan izin berhasil disetujui.', 'Disetujui');
         return redirect()->back();
     }
+    // AKHIR Persetujuan izin dan sinkronisasi presensi
 
     // Call inside a transaction after locking the employee's user row.
+    // AWAL Kuota cuti tahunan dan perhitungan hari kerja
+    // Validasi perubahan berjalan dalam transaksi dengan kunci akun. Tampilan saldo memakai perhitungan yang sama.
     private function validateAnnualLeaveQuota(User $user, string $category, array $dates, ?int $ignoredId = null): void
     {
         if ($category !== 'cuti_tahunan') {
@@ -413,32 +429,53 @@ class AdministrationController extends Controller
 
         $requestedDaysByYear = array_count_values(array_map(fn ($date) => substr($date, 0, 4), $dates));
         foreach ($requestedDaysByYear as $year => $requestedDays) {
-            $yearStart = "{$year}-01-01";
-            $yearEnd = "{$year}-12-31";
-            $leaves = Administration::where('user_id', $user->id)
-                ->where('leave_category', 'cuti_tahunan')
-                ->whereIn('status', ['pending', 'approved'])
-                ->where('start_date', '<=', $yearEnd)
-                ->where('end_date', '>=', $yearStart)
-                ->when($ignoredId !== null, fn ($query) => $query->whereKeyNot($ignoredId))
-                ->lockForUpdate()
-                ->get(['start_date', 'end_date']);
-            $holidays = WorkCalendar::holidays(Carbon::parse($yearStart), Carbon::parse($yearEnd));
-            $security = $user->employee?->role?->name === 'Satpam';
-            $usedDays = 0;
-            foreach ($leaves as $leave) {
-                $start = Carbon::parse(max($yearStart, $leave->start_date), WorkCalendar::TIMEZONE);
-                $end = Carbon::parse(min($yearEnd, $leave->end_date), WorkCalendar::TIMEZONE);
-                $usedDays += count($this->scheduledWorkDates($start, $end, $holidays, $security));
-            }
-
-            $remainingDays = max(0, self::ANNUAL_LEAVE_LIMIT - $usedDays);
+            $remainingDays = $this->remainingAnnualLeave($user, $year, $ignoredId, lock: true);
             if ($requestedDays > $remainingDays) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
                     'end_date' => "Sisa kuota cuti tahunan {$year} adalah {$remainingDays} hari kerja. Pengajuan ini membutuhkan {$requestedDays} hari kerja pada tahun tersebut.",
                 ]);
             }
         }
+    }
+
+    private function currentAnnualLeaveBalance(User $user): array
+    {
+        $year = Carbon::now(WorkCalendar::TIMEZONE)->year;
+
+        return [
+            'year' => $year,
+            'limit' => self::ANNUAL_LEAVE_LIMIT,
+            'remaining' => $this->remainingAnnualLeave($user, $year),
+        ];
+    }
+
+    private function remainingAnnualLeave(User $user, int $year, ?int $ignoredId = null, bool $lock = false): int
+    {
+        $yearStart = "{$year}-01-01";
+        $yearEnd = "{$year}-12-31";
+        $leaves = Administration::where('user_id', $user->id)
+            ->where('leave_category', 'cuti_tahunan')
+            ->whereIn('status', ['pending', 'approved'])
+            ->where('start_date', '<=', $yearEnd)
+            ->where('end_date', '>=', $yearStart)
+            ->when($ignoredId !== null, fn ($query) => $query->whereKeyNot($ignoredId))
+            ->when($lock, fn ($query) => $query->lockForUpdate())
+            ->get(['start_date', 'end_date']);
+
+        if ($leaves->isEmpty()) {
+            return self::ANNUAL_LEAVE_LIMIT;
+        }
+
+        $holidays = WorkCalendar::holidays(Carbon::parse($yearStart), Carbon::parse($yearEnd));
+        $security = $user->employee?->role?->name === 'Satpam';
+        $usedDays = 0;
+        foreach ($leaves as $leave) {
+            $start = Carbon::parse(max($yearStart, $leave->start_date), WorkCalendar::TIMEZONE);
+            $end = Carbon::parse(min($yearEnd, $leave->end_date), WorkCalendar::TIMEZONE);
+            $usedDays += count($this->scheduledWorkDates($start, $end, $holidays, $security));
+        }
+
+        return max(0, self::ANNUAL_LEAVE_LIMIT - $usedDays);
     }
 
     private function leaveWorkDates(string $from, string $to, User $user): array
@@ -467,7 +504,10 @@ class AdministrationController extends Controller
         }
         return $dates;
     }
+    // AKHIR Kuota cuti tahunan dan perhitungan hari kerja
 
+    // AWAL Penolakan, penghapusan, dan pemulihan presensi
+    // Admin dan Kabag hanya menghapus setelah keputusan. Pemohon bisa membatalkan pengajuan miliknya yang masih menunggu.
     public function reject(Request $request, $id)
     {
         if (!in_array(auth()->user()->role, ['admin', 'supervisor'])) {
@@ -505,6 +545,7 @@ class AdministrationController extends Controller
 
             $leave = $this->lockLeave($leave);
             abort_unless($canReview || $leave->status === 'pending', 403);
+            abort_if($canReview && $leave->status === 'pending', 409, 'Setujui atau tolak pengajuan sebelum menghapusnya.');
 
             if ($leave->status === 'approved') {
                 $this->restoreAttendanceAfterLeaveRemoval($leave);
@@ -573,7 +614,10 @@ class AdministrationController extends Controller
             }
         }
     }
+    // AKHIR Penolakan, penghapusan, dan pemulihan presensi
 
+    // AWAL Cetak surat keterangan izin atau cuti
+    // Batasi dokumen pada pengajuan yang disetujui dan pihak yang berhak melihatnya.
     /**
      * Cetak Bukti Cuti / Izin Resmi dengan Tanda Tangan QR Code
      */
@@ -592,13 +636,13 @@ class AdministrationController extends Controller
 
         // Generate data string untuk verifikasi QR Code
         $docNumber = 'CUTI/' . Carbon::parse($administration->created_at)->format('Y/m') . '/' . str_pad($administration->id, 4, '0', STR_PAD_LEFT);
-        return view('administration.print', [
+        return \App\Support\ReportVerification::render('administration.print', [
             'title' => 'Surat Bukti Persetujuan Cuti - ' . ($administration->user?->name ?? 'Pegawai'),
             'administration' => $administration,
             'office' => $office,
             'categories' => $categories,
             'docNumber' => $docNumber,
-            ...\App\Support\ReportVerification::make('leave', 125),
-        ]);
+        ], 'leave', 125);
     }
+    // AKHIR Cetak surat keterangan izin atau cuti
 }

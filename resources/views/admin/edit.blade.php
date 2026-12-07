@@ -7,6 +7,7 @@
             </a>
         </x-layouts.page-heading>
 
+        {{-- AWAL Form edit akun dan profil pegawai --}}
         <form action="{{ route('admin.update', $employee->id) }}" method="POST" enctype="multipart/form-data"
             class="min-w-0 space-y-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
             @csrf
@@ -37,6 +38,7 @@
             @include('admin.edit.password-fields')
             @include('admin.edit.actions')
         </form>
+        {{-- AKHIR Form edit akun dan profil pegawai --}}
     </div>
     @include('admin.edit.scripts')
 </x-layouts.layout>

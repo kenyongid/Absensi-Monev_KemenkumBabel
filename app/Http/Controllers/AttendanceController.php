@@ -28,6 +28,8 @@ class AttendanceController extends Controller
         $this->middleware('auth');
     }
 
+    // AWAL Halaman absensi, kalender, dan agenda
+    // Siapkan data menurut peran. Agenda Kanwil dikhususkan untuk akun internal.
     /**
      * Dashboard Presensi Harian Non-ASN
      */
@@ -56,8 +58,8 @@ class AttendanceController extends Controller
         if (!$attendance?->check_in_time && $now->format('H:i') < SecurityShift::SCHEDULE['malam']['end']) {
             $attendance = $checkoutAttendance;
         }
-        $checkoutOpensAt = $this->checkoutOpensAt($checkoutAttendance, $now, $office);
-        $checkinOpensAt = $this->checkinOpensAt($now, $office);
+        $checkOutOpensAt = $this->checkOutOpensAt($checkoutAttendance, $now, $office);
+        $checkInOpensAt = $this->checkInOpensAt($now, $office);
 
         // Ambil semua entri kegiatan monev hari ini
         if ($user->canMonitorAttendance()) {
@@ -102,6 +104,10 @@ class AttendanceController extends Controller
             'calendarStart' => $calendarStart,
             'calendarEnd' => $calendarEnd,
             'holidays' => $holidays,
+            'commemorations' => WorkCalendar::commemorationsForMonth($calendarStart),
+            'agendas' => $user->role === 'outsourcing' ? collect() : DB::table('attendance_agendas')
+                ->whereBetween('date', [$calendarStart->toDateString(), $calendarEnd->toDateString()])
+                ->orderBy('date')->get()->keyBy('date'),
             'upcomingHolidays' => WorkCalendar::upcomingHolidays($now),
             'calendarAttendances' => $calendarAttendances,
             'today' => $now->locale('id')->translatedFormat('l, d F Y'),
@@ -112,10 +118,10 @@ class AttendanceController extends Controller
             'canSubmitMonev' => $canSubmitMonev,
             'securityShifts' => $isSecurity ? SecurityShift::SCHEDULE : [],
             'checkoutAttendance' => $checkoutAttendance,
-            'canCheckIn' => $isSecurity || $now->gte($checkinOpensAt),
-            'checkInStartTime' => $checkinOpensAt->format('H:i'),
-            'canCheckOut' => $now->gte($checkoutOpensAt),
-            'checkOutStartTime' => $checkoutOpensAt->format('H:i'),
+            'canCheckIn' => $isSecurity || $now->gte($checkInOpensAt),
+            'checkInStartTime' => $checkInOpensAt->format('H:i'),
+            'canCheckOut' => $now->gte($checkOutOpensAt),
+            'checkOutStartTime' => $checkOutOpensAt->format('H:i'),
             'monevDate' => $monevDate,
             'monevClosingTime' => $monevClosesAt?->format('H:i'),
             'minCheckoutActivities' => self::MIN_CHECKOUT_ACTIVITIES,
@@ -123,7 +129,10 @@ class AttendanceController extends Controller
             'todayApprovedLeave' => $todayApprovedLeave,
         ]);
     }
+    // AKHIR Halaman absensi, kalender, dan agenda
 
+    // AWAL Absen masuk
+    // Periksa jadwal, izin aktif, foto, dan radius sebelum menyimpan presensi.
     /**
      * Absen Masuk dengan Foto Wajah & Titik Lokasi Kantor
      */
@@ -160,10 +169,10 @@ class AttendanceController extends Controller
 
         $today = ($shiftStart ?? $now)->toDateString();
         $office = OfficeSetting::getActive();
-        $checkinOpensAt = $this->checkinOpensAt($now, $office);
-        if (!$isSecurity && $now->lt($checkinOpensAt)) {
+        $checkInOpensAt = $this->checkInOpensAt($now, $office);
+        if (!$isSecurity && $now->lt($checkInOpensAt)) {
             throw ValidationException::withMessages([
-                'check_in_start' => 'Absen masuk dibuka mulai pukul ' . $checkinOpensAt->format('H:i') . ' WIB.',
+                'check_in_start' => 'Absen masuk dibuka mulai pukul ' . $checkInOpensAt->format('H:i') . ' WIB.',
             ]);
         }
 
@@ -201,10 +210,10 @@ class AttendanceController extends Controller
         // Simpan foto wajah dari base64
         $photoPath = $this->saveBase64Image($request->photo, 'attendance_checkin');
 
-        // Tentukan status tepat waktu atau terlambat
+        $onTimeUntil = $now->copy()->setTimeFromTimeString($office->check_in_end);
         $isLate = $shiftStart
             ? SecurityShift::isLate($shiftStart, $now)
-            : $now->gt($now->copy()->setTimeFromTimeString($office->check_in_end));
+            : $now->gt($onTimeUntil);
         $checkInStatus = $isLate ? 'terlambat' : 'tepat_waktu';
         $status = $isLate ? 'terlambat' : 'hadir';
 
@@ -247,7 +256,10 @@ class AttendanceController extends Controller
         notify()->success($successMsg, 'Berhasil');
         return redirect()->route('attendance.index');
     }
+    // AKHIR Absen masuk
 
+    // AWAL Absen pulang
+    // Gunakan catatan shift yang tepat dan periksa ulang syarat Monev dalam transaksi.
     /**
      * Absen Pulang Hanya dengan Foto Wajah & Validasi Titik Lokasi Kantor
      */
@@ -265,9 +277,9 @@ class AttendanceController extends Controller
         }
 
         $office = OfficeSetting::getActive();
-        $checkoutOpensAt = $this->checkoutOpensAt($attendance, $now, $office);
-        if ($now->lt($checkoutOpensAt)) {
-            $msg = 'Absen pulang dibuka mulai pukul ' . $checkoutOpensAt->format('H:i') . ' WIB.';
+        $checkOutOpensAt = $this->checkOutOpensAt($attendance, $now, $office);
+        if ($now->lt($checkOutOpensAt)) {
+            $msg = 'Absen pulang dibuka mulai pukul ' . $checkOutOpensAt->format('H:i') . ' WIB.';
             if ($request->wantsJson()) {
                 return response()->json(['success' => false, 'message' => $msg], 422);
             }
@@ -373,7 +385,10 @@ class AttendanceController extends Controller
         notify()->success($successMsg, 'Berhasil Pulang');
         return redirect()->route('attendance.index');
     }
+    // AKHIR Absen pulang
 
+    // AWAL Aturan kalender, jam, shift, dan Monev
+    // Batas tepat waktu menentukan keterlambatan. Shift malam dapat melewati tengah malam.
     private function validateAttendanceDay(Request $request, Carbon $now, bool $isSecurity): bool
     {
         $request->validate(['attendance_date' => ['required', Rule::in([$now->toDateString()])]], [
@@ -425,12 +440,12 @@ class AttendanceController extends Controller
             ->first();
     }
 
-    private function checkinOpensAt(Carbon $now, OfficeSetting $office): Carbon
+    private function checkInOpensAt(Carbon $now, OfficeSetting $office): Carbon
     {
         return $now->copy()->setTimeFromTimeString($office->check_in_start);
     }
 
-    private function checkoutOpensAt(?Attendance $attendance, Carbon $now, OfficeSetting $office): Carbon
+    private function checkOutOpensAt(?Attendance $attendance, Carbon $now, OfficeSetting $office): Carbon
     {
         $shift = $attendance?->shift;
         if (!isset(SecurityShift::SCHEDULE[$shift])) {
@@ -461,7 +476,10 @@ class AttendanceController extends Controller
         }
         $this->ensureNoApprovedLeave($attendance->user_id, $attendance->date->toDateString());
     }
+    // AKHIR Aturan kalender, jam, shift, dan Monev
 
+    // AWAL Simpan, hapus, dan tampilkan Monev
+    // Pertahankan pemeriksaan kepemilikan, batas waktu, dan cakupan perusahaan.
     /**
      * Simpan Kegiatan Monev Harian Pegawai (Maks 10 kegiatan per hari)
      */
@@ -568,9 +586,6 @@ class AttendanceController extends Controller
     }
 
     /**
-     * Rekapan Absensi Karyawan Non-ASN
-     */
-    /**
      * Detail Modal Monev
      */
     public function getMonevDetail($id)
@@ -616,7 +631,10 @@ class AttendanceController extends Controller
             'activities' => $formattedActivities,
         ]);
     }
+    // AKHIR Simpan, hapus, dan tampilkan Monev
 
+    // AWAL Koordinat dan berkas presensi
+    // Simpan foto pada disk privat employee-files.
     /**
      * Hitung Jarak dua koordinat GPS menggunakan formula Haversine (hasil dalam Meter)
      */
@@ -637,7 +655,7 @@ class AttendanceController extends Controller
     }
 
     /**
-     * Simpan base64 string gambar ke storage disk public
+     * Dekode foto Base64 dan simpan ke disk privat.
      */
     private function saveBase64Image(string $base64Data, string $folder): string
     {
@@ -661,4 +679,5 @@ class AttendanceController extends Controller
 
         return $fileName;
     }
+    // AKHIR Koordinat dan berkas presensi
 }

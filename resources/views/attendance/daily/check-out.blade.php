@@ -40,7 +40,7 @@
                 </div>
                 <div class="text-xs text-emerald-600 font-medium flex items-center gap-1">
                     <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
-                    Absen pulang berhasil diverifikasi
+                    Absen pulang tercatat
                 </div>
             </div>
         </div>
@@ -99,6 +99,7 @@
                 Koreksi jika tulisan di kamera terbalik
             </label>
 
+            {{-- AWAL Form absen pulang --}}
             <form action="{{ route('attendance.checkout', [], false) }}" method="POST" id="formCheckOut">
                 @csrf
                 <input type="hidden" name="attendance_date" value="{{ $todayDate }}">
@@ -111,6 +112,7 @@
                     Kirim Absen Pulang
                 </button>
             </form>
+            {{-- AKHIR Form absen pulang --}}
         </div>
     @else
         <div class="text-center py-12 text-gray-400 text-sm">

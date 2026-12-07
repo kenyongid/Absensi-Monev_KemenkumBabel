@@ -1,3 +1,4 @@
+{{-- AWAL Tabel Ringkasan pegawai terlambat --}}
 {{-- ========================================================================= --}}
 {{-- Tab 2: Terlambat / Telat (Khusus Rekap Pegawai yang Datang Terlambat)     --}}
 {{-- ========================================================================= --}}
@@ -18,7 +19,7 @@
             </span>
         </div>
         <div class="overflow-x-auto">
-            <table data-dashboard-attendance data-mobile-pages class="w-full border-collapse text-left text-sm">
+            <table data-dashboard-attendance data-mobile-pages class="dashboard-attendance-table w-full border-collapse text-left text-sm">
                 <thead class="bg-gray-100 text-gray-700 text-xs uppercase font-extrabold">
                     <tr>
                         <th class="py-3 px-4">Pegawai</th>
@@ -32,17 +33,17 @@
                 <tbody class="divide-y divide-gray-200">
                     @forelse($listTelat as $item)
                         <tr data-division="{{ $item['employee']->role?->id ?? 'unassigned' }}" class="hover:bg-amber-50/30 transition">
-                            <td class="py-3.5 px-4 font-bold text-gray-900">{{ $item['employee']->user->name }}</td>
-                            <td class="py-3.5 px-4 text-xs font-semibold text-gray-700">{{ $item['employee']->role?->name }}</td>
-                            <td class="py-3.5 px-4 text-center font-black text-amber-800">
+                            <td data-column="Pegawai" class="py-3.5 px-4 font-bold text-gray-900">{{ $item['employee']->user->name }}</td>
+                            <td data-column="Divisi" class="py-3.5 px-4 text-xs font-semibold text-gray-700">{{ $item['employee']->role?->name }}</td>
+                            <td data-column="Waktu Masuk" class="py-3.5 px-4 text-center font-black text-amber-800">
                                 {{ substr($item['attendance']->check_in_time, 0, 5) }} WIB
                             </td>
-                            <td class="py-3.5 px-4 text-center">
+                            <td data-column="Status" class="py-3.5 px-4 text-center">
                                 <span class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-900 border border-amber-300">
                                     Terlambat
                                 </span>
                             </td>
-                            <td class="py-3.5 px-4 text-center">
+                            <td data-column="Foto Wajah" class="py-3.5 px-4 text-center">
                                 @if($item['attendance']->check_in_photo)
                                     <img loading="lazy" decoding="async" src="{{ route('photo.preview', ['path' => $item['attendance']->check_in_photo]) }}"
                                         class="size-11 mx-auto rounded-full object-cover border-2 border-amber-500 cursor-pointer shadow hover:scale-110 transition"
@@ -51,7 +52,7 @@
                                     <span class="text-xs text-gray-400">-</span>
                                 @endif
                             </td>
-                            <td class="py-3.5 px-4 text-center">
+                            <td data-column="Aksi Cepat" class="py-3.5 px-4 text-center">
                                 @if($item['employee']->phone_number)
                                     <a href="https://wa.me/{{ preg_replace('/^0/', '62', preg_replace('/[^0-9]/', '', $item['employee']->phone_number)) }}" target="_blank"
                                         class="btn-colorful inline-flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl text-xs font-bold shadow-sm transition">
@@ -77,3 +78,4 @@
         </div>
     </div>
 </div>
+{{-- AKHIR Tabel Ringkasan pegawai terlambat --}}

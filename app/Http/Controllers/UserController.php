@@ -13,6 +13,8 @@ use Illuminate\Validation\ValidationException;
 
 class UserController extends Controller
 {
+    // AWAL Baca dan ubah profil sendiri
+    // Simpan perubahan profil sesuai identitas pengguna yang sedang masuk.
     /**
      * Show the form for editing the specified resource.
      */
@@ -95,7 +97,10 @@ class UserController extends Controller
 
         return redirect()->route('users.profile')->with('profile_saved', 'Profil berhasil disimpan.');
     }
+    // AKHIR Baca dan ubah profil sendiri
 
+    // AWAL Ganti kata sandi dari profil
+    // Validasi kata sandi saat ini sebelum menyimpan yang baru.
     public function updatePassword(Request $request)
     {
         $validated = $request->validateWithBag('passwordUpdate', [
@@ -126,5 +131,6 @@ class UserController extends Controller
         $request->session()->forget('password_hash_web');
         return redirect()->route('users.profile')->with('password_saved', 'Kata sandi berhasil diganti.');
     }
+    // AKHIR Ganti kata sandi dari profil
 
 }

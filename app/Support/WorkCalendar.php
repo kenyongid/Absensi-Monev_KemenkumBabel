@@ -26,6 +26,25 @@ class WorkCalendar
             ->pluck('name', 'date');
     }
 
+    public static function commemorationsForMonth(Carbon $month): Collection
+    {
+        $first = $month->copy()->startOfMonth()->toDateString();
+        $last = $month->copy()->endOfMonth()->toDateString();
+
+        return DB::table('attendance_commemorations')
+            ->where(fn ($query) => $query->whereBetween('date', [$first, $last])
+                ->orWhere(fn ($annual) => $annual->where('repeats_yearly', true)
+                    ->where('date', '<', $first)->whereMonth('date', $month->month)))
+            ->get()
+            ->map(function ($event) use ($month) {
+                $event->calendar_date = $month->format('Y-m-') . substr($event->date, 8, 2);
+                return $event;
+            })
+            ->filter(fn ($event) => $event->calendar_date <= $last)
+            ->sortBy([['calendar_date', 'asc'], ['name', 'asc']])
+            ->groupBy('calendar_date');
+    }
+
     public static function schedule(Carbon $date, Collection $holidays): string
     {
         return match (true) {

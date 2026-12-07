@@ -57,7 +57,7 @@ class User extends Authenticatable
 
     public function emailOtpSessionKey(): string
     {
-        return hash_hmac('sha256', json_encode([$this->id, $this->role, $this->email, $this->password]), (string) config('app.key'));
+        return hash_hmac('sha256', json_encode([$this->id, $this->role, $this->email, $this->password, $this->access_version]), (string) config('app.key'));
     }
 
     public const ATTENDANCE_MONITORS = ['admin', 'supervisor', 'outsourcing'];

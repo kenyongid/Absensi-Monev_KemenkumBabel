@@ -1,3 +1,4 @@
+{{-- AWAL Halaman presensi harian dan kalender --}}
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/attendance.css') }}?v={{ filemtime(public_path('css/attendance.css')) }}">
 @endpush
@@ -5,6 +6,8 @@
 <x-layouts.layout :title="$title" :active="$active">
     <div class="attendance-page max-w-7xl mx-auto">
         @include('attendance.daily.header')
+
+        @include('attendance.daily.agendas')
 
         @include('attendance.daily.holiday-announcements')
 
@@ -22,6 +25,7 @@
                 </p>
             @endif
 
+            {{-- AWAL Blok absen masuk dan absen pulang --}}
             <div id="presensi-hari-ini">
                 @if($attendanceClosed)
                     <p class="mb-6 rounded-xl bg-rose-50 p-4 font-semibold text-rose-800">Libur kerja hari ini. Presensi ditutup.</p>
@@ -34,10 +38,14 @@
                     </div>
                 @endif
             </div>
+            {{-- AKHIR Blok absen masuk dan absen pulang --}}
         @endif
 
+        {{-- AWAL Kalender presensi --}}
         @include('attendance.daily.calendar')
+        {{-- AKHIR Kalender presensi --}}
 
+        {{-- AWAL Blok pengisian dan daftar Monev --}}
         <div id="monev-section" class="bg-white border rounded-2xl p-6 shadow-md mb-8">
             @include('attendance.daily.monev-header')
 
@@ -45,9 +53,11 @@
 
             @include('attendance.daily.monev-list')
         </div>
+        {{-- AKHIR Blok pengisian dan daftar Monev --}}
     </div>
 
     @include('attendance.daily.photo-modal')
 
     @include('attendance.daily.scripts')
 </x-layouts.layout>
+{{-- AKHIR Halaman presensi harian dan kalender --}}

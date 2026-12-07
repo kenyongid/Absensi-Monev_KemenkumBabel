@@ -1,11 +1,14 @@
 <x-layouts.layout :title="$title" :active="$active">
     <div class="mx-auto max-w-3xl my-5">
-        <div class="bg-white rounded-lg border-2 border-gray-200 p-6 shadow-sm">
-            <div class="flex items-center justify-between mb-4 border-b pb-3">
-                <h1 class="text-2xl font-bold text-gray-800">Pengajuan Izin & Cuti Non-ASN</h1>
-                <span class="text-xs bg-blue-100 text-blue-800 px-3 py-1 rounded-full font-medium">Pegawai Non-ASN</span>
+        <div class="rounded-lg border-2 border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+                <h1 class="text-xl font-bold text-gray-800 sm:text-2xl">Pengajuan Izin & Cuti</h1>
+                <span class="max-w-full break-words rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-800">{{ auth()->user()->employee?->role?->name ?? 'Divisi belum ditetapkan' }}</span>
             </div>
 
+            @include('administration.partials.annual-leave-balance')
+
+            {{-- AWAL Form pengajuan izin dan cuti --}}
             <form action="{{ route('administration.store') }}" method="POST" enctype="multipart/form-data" id="administrationForm">
                 @csrf
                 <div class="space-y-4">
@@ -19,7 +22,6 @@
                                 </option>
                             @endforeach
                         </select>
-                        <p class="mt-2 text-xs text-slate-600">Cuti tahunan maksimal {{ $annualLeaveLimit }} hari kerja per tahun kalender. Pengajuan yang menunggu persetujuan ikut memakai kuota.</p>
                         @error('leave_category')
                             <span class="text-red-600 text-xs mt-1">{{ $message }}</span>
                         @enderror
@@ -28,20 +30,20 @@
                     <!-- Date Inputs -->
                     <div class="flex flex-col">
                         <label class="text-sm font-semibold text-gray-700 mb-1">Rentang Tanggal <span class="text-red-500">*</span></label>
-                        <div class="flex gap-4">
-                            <div class="w-1/2">
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <div class="min-w-0">
                                 <label for="start_date" class="text-xs text-gray-500">Mulai Tanggal:</label>
                                 <input type="date" name="start_date" id="start_date" 
-                                    class="w-full border px-3 py-2 text-sm rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400" 
+                                    class="w-full min-w-0 border px-3 py-2 text-base sm:text-sm rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400"
                                     required value="{{ old('start_date', date('Y-m-d')) }}">
                                 @error('start_date')
                                     <span class="text-red-600 text-xs mt-1">{{ $message }}</span>
                                 @enderror
                             </div>
-                            <div class="w-1/2">
+                            <div class="min-w-0">
                                 <label for="end_date" class="text-xs text-gray-500">Sampai Tanggal:</label>
                                 <input type="date" name="end_date" id="end_date" 
-                                    class="w-full border px-3 py-2 text-sm rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400" 
+                                    class="w-full min-w-0 border px-3 py-2 text-base sm:text-sm rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400"
                                     required value="{{ old('end_date', date('Y-m-d')) }}">
                                 @error('end_date')
                                     <span class="text-red-600 text-xs mt-1">{{ $message }}</span>
@@ -67,7 +69,7 @@
                             Lampiran Bukti Pendukung (Surat Dokter / Nota Dinas / dsb.)
                         </label>
                         <input type="file" name="attachment" id="attachment" accept=".pdf,.jpg,.jpeg,.png"
-                            class="border px-3 py-2 text-sm rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 bg-gray-50">
+                            class="w-full min-w-0 border px-3 py-2 text-sm rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400 bg-gray-50">
                         <span class="text-xs text-gray-500 mt-1">Format diperbolehkan: PDF, JPG, PNG (Maksimal 3MB). Wajib untuk izin sakit jika lebih dari 1 hari.</span>
                         @error('attachment')
                             <span class="text-red-600 text-xs mt-1">{{ $message }}</span>
@@ -75,8 +77,8 @@
                     </div>
 
                     <!-- Radio Option -->
-                    <div class="flex gap-4 pt-2">
-                        <div class="w-1/2">
+                    <div class="grid gap-3 pt-2 sm:grid-cols-2">
+                        <div class="min-w-0">
                             <label class="text-sm font-semibold text-gray-700 block mb-1">Membawa Laptop / Perangkat Kerja?</label>
                             <div class="flex border p-2 rounded-md bg-white space-x-4">
                                 <label class="flex items-center text-sm text-gray-700 cursor-pointer">
@@ -87,7 +89,7 @@
                                 </label>
                             </div>
                         </div>
-                        <div class="w-1/2">
+                        <div class="min-w-0">
                             <label class="text-sm font-semibold text-gray-700 block mb-1">Dapat Dihubungi saat Izin?</label>
                             <div class="flex border p-2 rounded-md bg-white space-x-4">
                                 <label class="flex items-center text-sm text-gray-700 cursor-pointer">
@@ -101,21 +103,17 @@
                     </div>
 
                     <!-- Buttons -->
-                    <div class="flex items-center justify-between pt-6 border-t">
-                        <a href="{{ route('attendance.index') }}" 
-                            class="btn-colorful px-5 py-2.5 border border-gray-300 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-bold text-xs transition flex items-center gap-1.5 shadow-sm active:shadow-inner">
-                            <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
+                    <div class="grid gap-2 border-t pt-4 sm:flex sm:justify-end">
+                        <button type="submit" class="app-action min-h-11 gap-2 text-center sm:order-2">
+                            Kirim permohonan
+                        </button>
+                        <a href="{{ route('attendance.index') }}" class="app-action app-action-secondary min-h-11 text-center">
                             Kembali ke Absensi
                         </a>
-                        <button type="submit" 
-                            style="background-color: #2563eb; color: #ffffff !important; border: 2px solid #facc15;"
-                            class="btn-colorful px-7 py-2.5 hover:bg-blue-700 text-white rounded-xl font-black text-sm shadow-lg hover:shadow-xl transition flex items-center gap-2 active:shadow-inner cursor-pointer">
-                            <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
-                            Kirim Permohonan Izin / Cuti
-                        </button>
                     </div>
                 </div>
             </form>
+            {{-- AKHIR Form pengajuan izin dan cuti --}}
         </div>
 
         @if(isset($pastLeaves) && $pastLeaves->isNotEmpty())

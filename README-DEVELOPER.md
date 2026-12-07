@@ -19,6 +19,15 @@ Untuk menelusuri sebuah tombol, mulai dari rute bernama di Blade. Cari nama ters
 
 ## Aturan penempatan dan perubahan file
 
+### Membaca penanda AWAL dan AKHIR
+
+- Pada Blade, cari `{{-- AWAL Form absen masuk --}}` atau nama blok terkait. Pasangan `AKHIR` berada setelah tag penutup blok. Komentar Blade hanya untuk developer dan tidak keluar di HTML.
+- Pada controller, gunakan `// AWAL` dan `// AKHIR` untuk kelompok metode yang mengerjakan satu alur. Letakkan aturan penting di awal kelompok, misalnya cakupan peran, zona waktu, atau batas transaksi. Buka juga `routes/web.php` untuk memastikan rute dan middleware yang memanggilnya.
+- Di `routes/web.php`, tambahkan rute ke blok fitur terkait. Dalam grup presensi, `prefix('attendance')` menambahkan `/attendance` pada URL dan `name('attendance.')` menambahkan awalan nama rute. Tempatkan rute statis sebelum rute parameter yang bisa menangkap URL yang sama. Periksa hasilnya dengan `php artisan route:list -v --path=attendance`.
+- Saat menambah blok besar, beri pasangan komentar dengan nama yang sama dan letakkan keduanya pada tingkat indentasi yang sama. Gunakan komentar untuk menunjukkan batas fitur atau alasan aturan bisnis. Hindari komentar yang hanya mengulang isi kode.
+
+Contoh alur presensi dimulai di `attendance/index.blade.php`, masuk ke `attendance/daily/check-in.blade.php` atau `check-out.blade.php`, lalu diproses oleh `AttendanceController::checkIn` atau `checkOut`. Rekap dimulai di `attendance/recap.blade.php`. Form filternya dan tabel berada di folder `attendance/recap`, sedangkan data ditangani `AttendanceRecapController`.
+
 - **Rute dan controller** — Definisikan URL, metode HTTP, nama rute, dan middleware di routes/web.php. Tempatkan validasi serta penyusunan respons di controller fitur terkait. Saat memindahkan metode, pertahankan nama rute, metode HTTP, parameter, serta bentuk respons yang dipakai Blade dan JavaScript.
 - **Model, aturan bersama, dan migrasi** — Simpan relasi dan scope di app/Models. Tempatkan aturan yang dipakai lintas fitur seperti kalender, shift, dan cakupan perusahaan di app/Support. Tambahkan migrasi baru saat skema berubah. Riwayat migrasi lama membantu keduanya, instalasi baru dan pembaruan instalasi lama.
 - **Blade dan CSS** — Simpan halaman di resources/views/<fitur>. Gunakan partial saat suatu subbagian punya tanggung jawab yang jelas. Gunakan resources/views/components/layouts untuk komponen lintas fitur. Tempatkan CSS kerangka di layout.css, komponen umum di components.css, dan form autentikasi di login.css.
@@ -28,11 +37,30 @@ Untuk menelusuri sebuah tombol, mulai dari rute bernama di Blade. Cari nama ters
 
 ## Aturan bisnis dan akses yang perlu dijaga
 
+- Perubahan peran, perusahaan, email, atau kata sandi lewat pengelolaan SDM mengganti versi akses dan mencabut token lama. Jangan memindahkan pembaruan tersebut ke luar transaksi akun.
+- Admin dan Kabag dapat menandai catatan di rekap untuk tinjauan manual. Foto dan lokasi dari perangkat adalah bukti pendukung. Tinjauan tidak mengubah status kehadiran.
+- QR laporan baru menandatangani sidik SHA-256 dari HTML cetak sebelum QR dan sidik itu sendiri disisipkan. Sidik dapat dilihat di halaman verifikasi dan metadata HTML. QR lama tetap memverifikasi referensi terbit. Sidik naskah tidak setara dengan tanda tangan digital pada PDF hasil cetak.
+
 - Pegawai memproses data sendiri. Admin dan Kabag mendapat aksi peninjauan. Outsourcing memiliki akses baca dan cakupan historis berdasarkan perusahaan. Terapkan pembatasan pada query atau controller, termasuk permintaan langsung ke URL, file, dan laporan.
 - Gunakan zona waktu Asia/Jakarta dan WorkCalendar untuk jadwal. Periksa aturan Satpam saat mengubah presensi atau cuti. Pengajuan cuti tahunan yang pending dan disetujui dihitung terhadap 24 hari kerja pada masing-masing tahun kalender. Saat menyimpan, memperbarui, atau menyetujui, pertahankan transaksi dan kunci baris pengguna yang menyelaraskan kuota dengan presensi.
 - Foto dan lampiran disimpan di disk employee-files dengan root storage/app/employee-files. Rute photo.preview menangani otorisasi akses. Direktori tersebut harus tetap berada di luar direktori web public.
 - Admin wajib OTP email. Kabag juga wajib jika AUTH_STAFF_EMAIL_VERIFICATION aktif. Saat mengubah login, uji kredensial salah, akun nonaktif, OTP salah atau kedaluwarsa, dan pengalihan sesuai peran.
 - Atur APP_URL ke origin publik ber-HTTPS pada produksi agar tautan reset mengarah ke domain yang benar. Atur APP_DEBUG=false dan SESSION_SECURE_COOKIE=true untuk produksi HTTPS. ADMIN_SUPPORT_WHATSAPP adalah nomor dukungan publik berkode negara yang ditampilkan pada footer.
+
+## Panduan pengaturan jam presensi
+
+Admin membuka **Absensi → Pengaturan absensi → Jadwal presensi reguler**. Semua jam memakai WIB dan diisi berurutan dalam hari kerja yang sama.
+
+| Field database | Label di form | Aturan |
+| --- | --- | --- |
+| `check_in_start` | Jam buka absen masuk | Kirim absen mulai jam ini. Contoh 06.00. |
+| `check_in_end` | Batas masuk tepat waktu | Absen tepat pada batas masih tepat waktu. Absen setelah batas tetap dicatat sebagai terlambat. Contoh 08.30. |
+| `check_out_start` | Jam buka absen pulang | Absen pulang tersedia mulai jam ini setelah absen masuk dan memenuhi syarat Monev. Contoh 16.00. |
+
+- `AttendanceSettingsController::updateSettings` menormalkan masukan ke `HH:mm:ss` dan memastikan jam buka masuk ≤ batas tepat waktu ≤ jam buka pulang. Simpan nama field di atas untuk kompatibilitas dengan database lama.
+- `AttendanceController::checkIn` dan `checkOut` memakai data `OfficeSetting` untuk presensi reguler. Satpam mengikuti jadwal di `app/Support/SecurityShift.php`, termasuk shift malam yang berakhir esok hari.
+- Batas pengisian Monev reguler pukul 15.30 WIB dan pengisian ditutup setelah absen pulang. Absen pulang mensyaratkan minimal lima kegiatan. Ketentuannya ada di `AttendanceController`.
+- Jika mengubah jadwal, uji satu detik sebelum dan tepat pada jam buka masuk/pulang, tepat dan sesudah batas tepat waktu, input yang terbalik, serta shift malam Satpam.
 
 ## Data dan email untuk pengujian lokal
 

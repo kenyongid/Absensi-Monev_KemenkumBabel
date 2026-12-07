@@ -28,6 +28,8 @@ class AdminController extends Controller
         });
     }
 
+    // AWAL Daftar dan pembuatan akun pegawai
+    // Peran sistem, divisi, dan perusahaan disimpan sebagai pengaturan terpisah.
     public function index(Request $request)
     {
         // // Periksa apakah pengguna adalah admin
@@ -146,7 +148,10 @@ class AdminController extends Controller
                 ->with('error', 'Akun pegawai gagal dibuat.');
         }
     }
+    // AKHIR Daftar dan pembuatan akun pegawai
 
+    // AWAL Edit akun, profil, dan perusahaan
+    // Cabut akses lama dalam transaksi bila hak atau kredensial berubah.
     public function edit($id)
     {
         $employee = Employee::with(['user', 'role', 'outsourcingCompany'])->findOrFail($id);
@@ -243,12 +248,22 @@ class AdminController extends Controller
                 $current->update($validated);
                 if ($account) {
                     $account->fill($userUpdates);
+                    $accessChanged = $account->isDirty(['role', 'email', 'password'])
+                        || $current->wasChanged('outsourcing_company_id');
                     if ($account->isDirty('email')) {
                         $account->email_verified_at = null;
                     }
                     if (!empty($validated['reactivate']) && $account->disabled_at) {
                         $account->disabled_at = null;
+                        $accessChanged = true;
                         \Illuminate\Support\Facades\Log::notice('account.reactivated', ['actor_id' => auth()->id(), 'user_id' => $account->id]);
+                    }
+                    if ($accessChanged) {
+                        $account->forceFill([
+                            'access_version' => \Illuminate\Support\Str::random(40),
+                            'remember_token' => \Illuminate\Support\Str::random(60),
+                        ]);
+                        $account->tokens()->delete();
                     }
                     $account->save();
                     if ($current->wasChanged('outsourcing_company_id') || $account->wasChanged('role')) {
@@ -277,7 +292,10 @@ class AdminController extends Controller
         $name = preg_replace('/\s+/u', ' ', trim($name ?? ''));
         return $name ? OutsourcingCompany::firstOrCreate(['name' => $name])->id : null;
     }
+    // AKHIR Edit akun, profil, dan perusahaan
 
+    // AWAL Nonaktifkan akun
+    // Pertahankan arsip dan cabut token lama.
     public function destroy($id)
     {
         try {
@@ -303,4 +321,5 @@ class AdminController extends Controller
             return response()->json(['success' => false, 'message' => 'Akun pegawai gagal dihapus.'], 500);
         }
     }
+    // AKHIR Nonaktifkan akun
 }
