@@ -1,4 +1,4 @@
-# Panduan Developer SAPA
+# Panduan Developer SIJARIN
 
 Baca [README utama](README.md) untuk prasyarat, langkah instalasi, dan hak akses aplikasi. Panduan ini membantu tim unit lain menemukan kode yang perlu diubah dan menguji dampaknya.
 
@@ -67,7 +67,7 @@ Admin membuka **Absensi → Pengaturan absensi → Jadwal presensi reguler**. Se
 | Kebutuhan | Langkah |
 | --- | --- |
 | Instalasi kosong | Jalankan `php artisan migrate`. Migration menyiapkan skema, kalender awal, dan pengaturan kantor awal. Jalankan `php artisan db:seed` bila perlu melengkapi empat divisi referensi. Siapkan Admin aktif melalui prosedur unit TIK dengan email penerima OTP. |
-| Memindahkan SAPA yang sudah digunakan | Pulihkan dump database asli beserta tabel `migrations` dan salin direktori berkas privat. Periksa `php artisan migrate:status`, lalu jalankan migration yang masih tertunda. Akun, riwayat presensi dan Monev, pengajuan, agenda, serta lokasi yang dikalibrasi berasal dari backup tersebut. |
+| Memindahkan SIJARIN yang sudah digunakan | Pulihkan dump database asli beserta tabel `migrations` dan salin direktori berkas privat. Periksa `php artisan migrate:status`, lalu jalankan migration yang masih tertunda. Akun, riwayat presensi dan Monev, pengajuan, agenda, serta lokasi yang dikalibrasi berasal dari backup tersebut. |
 | Mencoba dengan data contoh | Pada database pengembangan terpisah, jalankan `php artisan db:seed --class=NonAsnDummySeeder`. Jika perlu akun Admin contoh, jalankan `php artisan db:seed --class=UserSeeder` secara terpisah. |
 
 Seeder utama hanya menambahkan divisi referensi yang belum ada. Simpan data operasional seperti alamat email, NIK, koordinat yang dikalibrasi, dan riwayat pegawai di database. Uji pembaruan di salinan database sebelum menerapkannya ke server produksi. Pada instalasi dengan data aktif, jangan menjalankan `migrate:fresh` karena perintah tersebut menghapus tabel.
@@ -94,6 +94,8 @@ Untuk perubahan presensi atau Monev, cek lokasi, kamera depan dan belakang, dan 
 Dalam catatan perubahan, tulis fitur yang diubah, migrasi atau konfigurasi yang diperlukan, serta hasil uji yang betul-betul dijalankan.
 
 ## Penyiapan hosting
+
+Untuk upload foto profil hingga 5 MB, setel `upload_max_filesize=5M` dan `post_max_size=8M` atau lebih pada PHP yang melayani website. Muat ulang layanan PHP setelah mengubah konfigurasi.
 
 1. Arahkan document root domain ke direktori `public/`. Siapkan HTTPS dan pastikan PHP dapat menulis ke `storage/` serta `bootstrap/cache/`. Jika HTTPS berhenti di reverse proxy terpisah, konfigurasikan alamat proxy tepercaya sesuai topologi hosting. Verifikasi redirect dan URL yang dihasilkan memakai HTTPS.
 2. Setel `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` ke origin HTTPS sebenarnya, dan `SESSION_SECURE_COOKIE=true` di lingkungan server. Gunakan kredensial database dan SMTP produksi. Pertahankan `APP_KEY` dari instalasi yang dipindahkan melalui penyimpanan rahasia. Buat kunci baru hanya untuk instalasi baru.

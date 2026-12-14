@@ -1,4 +1,4 @@
-<img src="{{ asset('kemenkum.png') }}" alt="Logo Kementerian Hukum" width="48" height="48"
+<img src="{{ asset('sijarin-logo.webp') }}" alt="Logo SIJARIN" width="48" height="48"
     class="mb-2 size-12 object-contain">
 <x-layouts.page-heading title="Rekap kehadiran dan Monev" :description="$monthName">
     <a href="{{ route('attendance.index') }}" class="app-action app-action-secondary">{{ $canManageAll ? 'Monev dan kalender' : 'Absensi hari ini' }}</a>

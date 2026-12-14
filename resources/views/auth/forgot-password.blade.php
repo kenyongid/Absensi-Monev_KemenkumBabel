@@ -1,6 +1,6 @@
 <x-layouts.auth :title="$title">
         <h1 id="auth-title">Lupa kata sandi</h1>
-        <p class="login-description">Masukkan email yang terdaftar di akun SAPA Anda.</p>
+        <p class="login-description">Masukkan email yang terdaftar di akun SIJARIN Anda.</p>
         {{-- AWAL Form permintaan tautan reset kata sandi --}}
         <form method="POST" action="{{ route('password.email') }}" data-submit-message="Mengirim tautan reset…">
             @csrf

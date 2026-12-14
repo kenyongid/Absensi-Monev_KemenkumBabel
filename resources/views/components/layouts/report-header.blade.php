@@ -6,7 +6,7 @@
 </nav>
 
 <header class="print-report-header">
-    <img src="{{ asset('kemenkum.png') }}" alt="Logo Kementerian Hukum" width="64" height="76">
+    <img src="{{ asset('sijarin-logo.webp') }}" alt="Logo SIJARIN" width="64" height="64">
     <div>
         <p class="print-report-office">{{ $office }}</p>
         <h1>{{ $heading }}</h1>

@@ -1,6 +1,6 @@
-# SAPA Kemenkum Babel
+# SIJARIN Kemenkum Babel
 
-SAPA (Sistem Absensi dan Pemantauan Aktivitas) adalah aplikasi internal Kanwil Kementerian Hukum Kepulauan Bangka Belitung untuk presensi dan pemantauan aktivitas pegawai Non-ASN.
+SIJARIN (Sistem Absensi dan Jurnal Kegiatan Harian) adalah aplikasi internal Kanwil Kementerian Hukum Kepulauan Bangka Belitung untuk presensi dan pemantauan aktivitas pegawai Non-ASN.
 
 ## Fitur
 
@@ -46,6 +46,6 @@ Siapkan PHP 8.2 atau lebih baru dengan ekstensi PDO MySQL dan GD, Composer, MySQ
 
 ## Dokumentasi tim
 
-[Panduan developer SAPA](README-DEVELOPER.md) memuat peta kode, aturan penempatan file, konfigurasi lokal, dan langkah verifikasi sebelum menggabungkan perubahan.
+[Panduan developer SIJARIN](README-DEVELOPER.md) memuat peta kode, aturan penempatan file, konfigurasi lokal, dan langkah verifikasi sebelum menggabungkan perubahan.
 
-© 2026 Fadhil Raihan · SAPA Kemenkum Babel
+© 2026 Fadhil Raihan · SIJARIN Kemenkum Babel

@@ -20,10 +20,10 @@ class LeaveSubmitted extends Notification
     {
         $path = route('administration.index', ['status' => 'pending'], false);
         return (new MailMessage())
-            ->subject('Pengajuan izin atau cuti baru di SAPA')
+            ->subject('Pengajuan izin atau cuti baru di SIJARIN')
             ->line('Pemohon: ' . $this->employeeName)
             ->line('Periode: ' . $this->period)
             ->action('Tinjau pengajuan', rtrim(config('app.url'), '/') . $path)
-            ->line('Masuk ke SAPA untuk melihat rincian dan memproses pengajuan.');
+            ->line('Masuk ke SIJARIN untuk melihat rincian dan memproses pengajuan.');
     }
 }

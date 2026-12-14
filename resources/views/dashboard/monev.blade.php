@@ -12,7 +12,7 @@
                     </span>
                     Monitoring Laporan Monev & Aktivitas Pegawai Non-ASN
                 </h3>
-                <p class="text-xs text-indigo-700 mt-0.5">Seluruh rincian tugas dan kendala lapangan yang dilaporkan oleh Satpam, Driver, dan Petugas Kebersihan.</p>
+                <p class="text-xs text-indigo-700 mt-0.5">Rincian kegiatan dan kendala yang dilaporkan pegawai dari setiap divisi.</p>
             </div>
             <div class="flex items-center gap-2">
                 <span class="px-3.5 py-1 rounded-full text-xs font-black bg-indigo-100 text-indigo-900 border border-indigo-300">
@@ -27,7 +27,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                 </svg>
                 <p class="font-semibold text-gray-600 text-sm">Belum ada pegawai yang mengirimkan aktivitas kegiatan monev pada tanggal ini.</p>
-                <p class="text-gray-400 mt-1">Kegiatan yang dicatat oleh Satpam, Driver, atau Petugas Kebersihan akan langsung muncul di sini secara real-time.</p>
+                <p class="text-gray-400 mt-1">Kegiatan akan muncul setelah pegawai menyimpan laporan Monev.</p>
             </div>
         @else
             <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-4">

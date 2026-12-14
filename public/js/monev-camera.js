@@ -3,10 +3,12 @@ if (monevForm) {
     const video = document.getElementById('monev-camera');
     const toggle = document.getElementById('monev-camera-toggle');
     const switchCamera = document.getElementById('monev-camera-switch');
+    const correctMirror = document.getElementById('monev-camera-correct');
     const capture = document.getElementById('monev-camera-capture');
     const status = document.getElementById('monev-camera-status');
     const previews = document.getElementById('monev-photo-previews');
     const photos = new Map();
+    const mirrorCorrections = new Set();
     const maxPhotos = 3;
     let facing = 'environment';
     let opening = false;
@@ -19,6 +21,10 @@ if (monevForm) {
         toggle.textContent = active ? 'Tutup kamera' : 'Buka kamera';
         toggle.disabled = opening;
         switchCamera.hidden = !active;
+        correctMirror.hidden = !active;
+        const corrected = active && mirrorCorrections.has(facing);
+        correctMirror.setAttribute('aria-pressed', String(corrected));
+        video.classList.toggle('is-mirror-corrected', corrected);
         capture.hidden = !active;
         capture.disabled = !active || capturing || photos.size >= maxPhotos || !video.videoWidth;
     }
@@ -90,6 +96,14 @@ if (monevForm) {
     });
 
     switchCamera.addEventListener('click', () => openCamera(facing === 'environment' ? 'user' : 'environment'));
+    correctMirror.addEventListener('click', () => {
+        if (mirrorCorrections.has(facing)) {
+            mirrorCorrections.delete(facing);
+        } else {
+            mirrorCorrections.add(facing);
+        }
+        updateCameraControls();
+    });
     video.addEventListener('loadeddata', updateCameraControls);
     window.addEventListener('pagehide', closeCamera);
 
@@ -103,7 +117,11 @@ if (monevForm) {
             const scale = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight));
             canvas.width = Math.round(video.videoWidth * scale);
             canvas.height = Math.round(video.videoHeight * scale);
-            canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+            const context = canvas.getContext('2d');
+            if (mirrorCorrections.has(facing)) {
+                context.setTransform(-1, 0, 0, 1, canvas.width, 0);
+            }
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
             const photo = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.8));
             if (!photo || photo.size > 3 * 1024 * 1024) {
                 status.textContent = 'Foto gagal disimpan. Silakan ambil ulang.';

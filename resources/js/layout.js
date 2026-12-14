@@ -42,7 +42,7 @@ if (logoutForm) {
         asking = true;
         try {
             const { isConfirmed } = await Swal.fire({
-                title: 'Keluar dari SAPA?',
+                title: 'Keluar dari SIJARIN?',
                 text: 'Anda perlu masuk kembali untuk melanjutkan.',
                 icon: 'question',
                 showCancelButton: true,

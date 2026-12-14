@@ -9,7 +9,7 @@ class Role extends Model
 {
     use HasFactory;
 
-    public const DIVISIONS = ['Petugas Kebersihan', 'Satpam', 'Driver', 'Kabag (Kepala Bagian)'];
+    public const DIVISIONS = ['Petugas Kebersihan', 'Satpam', 'Driver', 'Duta Layanan', 'Kabag (Kepala Bagian)'];
 
     protected $fillable = ['name'];
 

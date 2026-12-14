@@ -94,11 +94,6 @@
                 </div>
             </div>
 
-            <label class="flex items-center gap-2 text-xs text-gray-600">
-                <input type="checkbox" class="rounded border-gray-300" data-camera-correction="videoCheckOut">
-                Koreksi jika tulisan di kamera terbalik
-            </label>
-
             {{-- AWAL Form absen pulang --}}
             <form action="{{ route('attendance.checkout', [], false) }}" method="POST" id="formCheckOut">
                 @csrf

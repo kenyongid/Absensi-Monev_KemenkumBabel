@@ -1,5 +1,5 @@
 <x-layouts.auth :title="$title">
-    <h1 id="auth-title">Masuk ke SAPA</h1>
+    <h1 id="auth-title">Masuk ke SIJARIN</h1>
 
     {{-- AWAL Form masuk dengan username --}}
     <form method="POST" action="{{ route('authenticate') }}" id="login-form" data-submit-message="Sedang masuk…">

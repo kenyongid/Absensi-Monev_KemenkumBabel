@@ -6,7 +6,7 @@
                 <i class="fa-solid fa-bars" aria-hidden="true"></i>
             </button>
             <div class="app-brand">
-                <img src="{{ asset('kemenkum-ui.webp') }}" alt="" width="34" height="34">
+                <img src="{{ asset('sijarin-logo.webp') }}" alt="" width="34" height="34">
                 <div class="app-brand-text">
                     <strong>{{ config('app.name') }}</strong>
                 </div>
@@ -54,14 +54,14 @@
                 </a>
             @endif
 
-            {{-- AWAL Form keluar dari SAPA --}}
+            {{-- AWAL Form keluar dari SIJARIN --}}
             <form method="POST" action="{{ route('logout') }}" id="logout-form">
                 @csrf
                 <button type="submit" class="header-icon" aria-label="Keluar" title="Keluar">
                     <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i>
                 </button>
             </form>
-            {{-- AKHIR Form keluar dari SAPA --}}
+            {{-- AKHIR Form keluar dari SIJARIN --}}
         </div>
     </div>
 </header>

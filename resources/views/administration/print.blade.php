@@ -5,8 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ $title }} | {{ config('app.name') }}</title>
-    <meta name="sapa-report-fingerprint" content="{{ $reportFingerprint }}">
-    <link rel="icon" type="image/png" href="{{ asset('kemenkum.png') }}">
+    <meta name="sijarin-report-fingerprint" content="{{ $reportFingerprint }}">
+    <link rel="icon" type="image/png" href="{{ asset('sijarin-icon.png') }}">
     @vite('resources/css/app.css')
     <style>
         @media print {
@@ -41,7 +41,7 @@
         <!-- KOP SURAT RESMI -->
         <div class="leave-letter-heading flex items-center justify-between pb-4 border-b-2 border-gray-900 mb-6">
             <div class="leave-letter-brand flex min-w-0 items-center gap-4">
-                <img src="{{ asset('kemenkum.png') }}" alt="Kementerian Hukum" class="w-16 h-16 shrink-0 object-contain" onerror="this.style.display='none'">
+                <img src="{{ asset('sijarin-logo.webp') }}" alt="Logo SIJARIN" class="w-16 h-16 shrink-0 object-contain" onerror="this.style.display='none'">
                 <div class="min-w-0">
                     <h2 class="text-xs uppercase font-extrabold tracking-widest text-gray-600">KEMENTERIAN HUKUM REPUBLIK INDONESIA</h2>
                     <h1 class="text-base font-extrabold uppercase text-gray-900 tracking-wide">{{ $office->office_name ?? 'KANTOR WILAYAH KEPULAUAN BANGKA BELITUNG' }}</h1>

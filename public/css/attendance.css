@@ -58,9 +58,15 @@
     transform: none;
 }
 
-.attendance-page .attendance-camera-video.attendance-camera-corrected {
+.attendance-page #monev-camera.is-mirror-corrected {
     transform: scaleX(-1);
 }
+
+#monev-camera-correct[aria-pressed="true"] {
+    background: #eaf1fb;
+    border-color: #12346d;
+}
+
 #monev-form button[hidden] {
     display: none;
 }

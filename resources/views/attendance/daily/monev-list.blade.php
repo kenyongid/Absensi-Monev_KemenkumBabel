@@ -25,7 +25,7 @@
             </p>
             <p class="text-[11px] text-gray-400 mt-0.5">
                 @if($user->canMonitorAttendance())
-                    Aktivitas dari Satpam, Driver, dan Petugas Kebersihan akan langsung terpantau di sini.
+                    Kegiatan yang dilaporkan pegawai dari setiap divisi akan tampil di sini.
                 @elseif($isBeforeClosingTime)
                     Silakan gunakan form di atas untuk mencatat kegiatan Anda.
                 @else

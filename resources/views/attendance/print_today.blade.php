@@ -5,8 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ $title }} | {{ config('app.name') }}</title>
-    <meta name="sapa-report-fingerprint" content="{{ $reportFingerprint }}">
-    <link rel="icon" type="image/png" href="{{ asset('kemenkum.png') }}">
+    <meta name="sijarin-report-fingerprint" content="{{ $reportFingerprint }}">
+    <link rel="icon" type="image/png" href="{{ asset('sijarin-icon.png') }}">
     @vite('resources/css/app.css')
     <style>
         @media print {

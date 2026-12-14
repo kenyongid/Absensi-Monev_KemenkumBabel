@@ -72,16 +72,6 @@ function refreshAttendanceLocation() {
 
 document.addEventListener('DOMContentLoaded', refreshAttendanceLocation);
 
-for (const correction of document.querySelectorAll('[data-camera-correction]')) {
-    const video = document.getElementById(correction.dataset.cameraCorrection);
-    const updateOrientation = () => {
-        video.classList.toggle('attendance-camera-corrected', correction.checked);
-    };
-    correction.addEventListener('change', updateOrientation);
-    window.addEventListener('pageshow', updateOrientation);
-    updateOrientation();
-}
-
 // Aktifkan kamera langsung dari browser
 async function initCamera(videoId, placeholderId, guideId, previewId, inputId, submitBtnId) {
     const video = document.getElementById(videoId);
@@ -113,8 +103,6 @@ async function initCamera(videoId, placeholderId, guideId, previewId, inputId, s
 
         currentStream = stream;
         video.srcObject = stream;
-        const correction = document.querySelector(`[data-camera-correction="${videoId}"]`);
-        if (correction) correction.disabled = false;
         video.classList.remove('hidden');
         if (placeholder) placeholder.classList.add('hidden');
         if (guide) guide.classList.remove('hidden');
@@ -144,16 +132,11 @@ function takeSnapshot(videoId, canvasId, previewId, inputId, submitBtnId, guideI
     canvas.width = Math.round(video.videoWidth * scale);
     canvas.height = Math.round(video.videoHeight * scale);
     const ctx = canvas.getContext('2d');
-    if (video.classList.contains('attendance-camera-corrected')) {
-        ctx.setTransform(-1, 0, 0, 1, canvas.width, 0);
-    }
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
     const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
     input.value = dataUrl;
     preview.src = dataUrl;
-    const correction = document.querySelector(`[data-camera-correction="${videoId}"]`);
-    if (correction) correction.disabled = true;
     preview.classList.remove('hidden');
     video.classList.add('hidden');
     currentStream.getTracks().forEach(track => track.stop());
