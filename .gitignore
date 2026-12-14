@@ -1,5 +1,6 @@
 /storage/framework/*
 /storage/app/employee-files/
+/storage/app/transfers/
 /storage/logs/*.log
 /bootstrap/cache/config.php
 /.phpunit.cache

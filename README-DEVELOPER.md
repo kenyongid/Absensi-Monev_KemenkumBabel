@@ -66,11 +66,18 @@ Admin membuka **Absensi → Pengaturan absensi → Jadwal presensi reguler**. Se
 
 | Kebutuhan | Langkah |
 | --- | --- |
-| Instalasi kosong | Jalankan `php artisan migrate`. Migration menyiapkan skema, kalender awal, dan pengaturan kantor awal. Jalankan `php artisan db:seed` bila perlu melengkapi empat divisi referensi. Siapkan Admin aktif melalui prosedur unit TIK dengan email penerima OTP. |
+| Instalasi kosong | Jalankan `php artisan migrate`. Migration menyiapkan skema, kalender awal, dan pengaturan kantor awal. Jalankan `php artisan db:seed` bila perlu melengkapi divisi referensi. Siapkan Admin aktif melalui prosedur unit TIK dengan email penerima OTP. |
 | Memindahkan SIJARIN yang sudah digunakan | Pulihkan dump database asli beserta tabel `migrations` dan salin direktori berkas privat. Periksa `php artisan migrate:status`, lalu jalankan migration yang masih tertunda. Akun, riwayat presensi dan Monev, pengajuan, agenda, serta lokasi yang dikalibrasi berasal dari backup tersebut. |
 | Mencoba dengan data contoh | Pada database pengembangan terpisah, jalankan `php artisan db:seed --class=NonAsnDummySeeder`. Jika perlu akun Admin contoh, jalankan `php artisan db:seed --class=UserSeeder` secara terpisah. |
 
 Seeder utama hanya menambahkan divisi referensi yang belum ada. Simpan data operasional seperti alamat email, NIK, koordinat yang dikalibrasi, dan riwayat pegawai di database. Uji pembaruan di salinan database sebelum menerapkannya ke server produksi. Pada instalasi dengan data aktif, jangan menjalankan `migrate:fresh` karena perintah tersebut menghapus tabel.
+
+### Menyamakan data setelah `git pull`
+
+1. Ambil cadangan terenkripsi dari pengelola instalasi sumber. Simpan arsip dan kata sandinya terpisah. Hindari memasukkan dump, kunci aplikasi, dan dokumen pegawai ke Git.
+2. Ekstrak arsip di luar direktori web. Impor `database.sql` ke database MySQL baru yang kosong, lalu arahkan konfigurasi `DB_*` di `.env` ke database tersebut. Biarkan database lama tersedia sampai hasil pemulihan diperiksa.
+3. Salin isi `employee-files/` dari arsip ke `storage/app/employee-files/`. Untuk pemindahan instalasi yang sama, gunakan nilai `APP_KEY` dari berkas `app-key.txt` jika disertakan agar tautan verifikasi laporan lama tetap berlaku. Atur `APP_URL` dan SMTP untuk lingkungan tujuan.
+4. Jalankan `php artisan config:clear` dan `php artisan migrate:status`. Terapkan migrasi yang masih tertunda. Masuk menggunakan akun yang sudah ada, periksa ringkasan dan kalender, lalu buka satu foto presensi serta satu lampiran izin melalui aplikasi.
 
 ## Email dan akses untuk pengujian lokal
 
