@@ -14,7 +14,7 @@
 @if($mobile)
 <dialog id="app-sidebar-drawer" class="app-sidebar-drawer" aria-labelledby="app-sidebar-drawer-title">
     <div class="app-sidebar-drawer-heading">
-        <h2 id="app-sidebar-drawer-title">Menu SIJARIN</h2>
+        <h2 id="app-sidebar-drawer-title">Menu PARAI</h2>
         <form method="dialog">
             <button type="submit" class="app-action app-action-secondary">Tutup</button>
         </form>

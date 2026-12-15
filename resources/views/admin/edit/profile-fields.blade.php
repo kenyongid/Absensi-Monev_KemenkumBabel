@@ -14,7 +14,7 @@
     $selects = [
         'role_id' => ['Divisi / jabatan', $employee->role_id, $roles->pluck('name', 'id'), 'Belum ditetapkan'],
         'system_role' => ['Hak akses sistem', $employee->user?->role, [
-            'user' => 'Pegawai Non-ASN', 'supervisor' => 'Kabag / Supervisor',
+            'user' => 'Pegawai Non-ASN', 'supervisor' => 'Supervisor',
             'outsourcing' => 'Outsourcing', 'admin' => 'Administrator',
         ], null],
         'status' => ['Status Pegawai', $employee->outsourcing_company_id ? \App\Models\Employee::OUTSOURCING_STATUS : $employee->status, array_combine($statuses, $statuses), 'Pilih status'],

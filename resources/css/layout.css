@@ -56,16 +56,12 @@ body.bg-primary-white {
     line-height: 1.2;
 }
 .app-brand img {
-    width: 2.125rem;
-    height: 2.125rem;
+    width: 3rem;
+    height: auto;
     flex: none;
     object-fit: contain;
-    padding: .2rem;
-    border-radius: .375rem;
-    background: #fff;
 }
-.app-brand-text { display: grid; gap: .12rem; }
-.app-brand-text strong { font-weight: 800; }
+.app-brand-short { display: none; }
 .app-account { display: flex; align-items: center; gap: .55rem; }
 .app-account-name { display: grid; margin-right: .35rem; text-align: right; line-height: 1.2; }
 .app-account-name span { font-size: .75rem; color: #c5d3ea; }
@@ -122,7 +118,7 @@ a.header-avatar:hover { border-color: var(--brand-yellow); background: var(--bra
     box-shadow: 0 12px 30px #102d5933;
 }
 .notice-panel h2 { font-weight: 800; }
-.notice-panel .app-action { justify-self: start; border-radius: 999px; }
+.notice-panel .notice-link { justify-content: space-between; gap: .5rem; text-align: left; }
 .notice-panel [hidden] { display: none; }
 
 
@@ -243,8 +239,10 @@ a.header-avatar:hover { border-color: var(--brand-yellow); background: var(--bra
 @media (max-width: 767px) {
     .app-header-inner { padding-inline: .75rem; gap: .5rem; }
     .app-header-start { gap: .45rem; }
-    .app-brand { gap: .4rem; font-size: .8rem; }
-    .app-brand img { width: 1.75rem; height: 1.75rem; }
+    .app-brand { gap: .45rem; font-size: .9rem; }
+    .app-brand img { width: 2.75rem; }
+    .app-brand-name { display: none; }
+    .app-brand-short { display: inline; letter-spacing: .04em; }
     .app-account { gap: .3rem; flex: none; }
     .app-account-name { display: none; }
     .app-header .header-icon, .header-avatar { width: 2.25rem; height: 2.25rem; }

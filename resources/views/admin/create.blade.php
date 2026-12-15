@@ -65,7 +65,7 @@
                     </div>
                 </div>
                 <div class="flex mt-3 w-full">
-                    <!-- Division / Posisi Jabatan (Termasuk Kabag (Kepala Bagian)) -->
+                    <!-- Division / Posisi Jabatan (Termasuk Supervisor) -->
                     <div class="w-1/2 flex flex-col space-y-1">
                         <label for="role_id" class="primary-gray font-medium text-sm">Divisi / Jabatan</label>
                         <select name="role_id" id="role_id"
@@ -89,7 +89,7 @@
                             class="w-[94%] primary-gray font-medium rounded-lg py-1.5 px-3 text-sm border border-gray-300 outline-none focus:ring-2 focus:ring-blue-400"
                             required>
                             <option value="user" {{ old('system_role') == 'user' ? 'selected' : '' }}>Pegawai Non-ASN (Absensi & Pengajuan Cuti)</option>
-                            <option value="supervisor" @selected(old('system_role') === 'supervisor')>Kabag / Supervisor (Pemantauan dan Persetujuan Izin)</option>
+                            <option value="supervisor" @selected(old('system_role') === 'supervisor')>Supervisor (Pemantauan dan Persetujuan Izin)</option>
                             <option value="outsourcing" @selected(old('system_role') === 'outsourcing')>Outsourcing (Pemantauan Saja)</option>
                             <option value="admin" @selected(old('system_role') === 'admin')>Administrator (Pemantauan dan Pengelolaan)</option>
                         </select>

@@ -1,16 +1,13 @@
-@props(['heading', 'office', 'period', 'backUrl', 'backLabel'])
+@props(['heading', 'period', 'backUrl', 'backLabel'])
 
 <nav class="print-toolbar no-print" aria-label="Aksi laporan">
     <a href="{{ $backUrl }}" class="app-action app-action-secondary">{{ $backLabel }}</a>
     <button type="button" onclick="window.print()" class="app-action">Cetak / Simpan PDF</button>
 </nav>
 
-<header class="print-report-header">
-    <img src="{{ asset('sijarin-logo.webp') }}" alt="Logo SIJARIN" width="64" height="64">
-    <div>
-        <p class="print-report-office">{{ $office }}</p>
-        <h1>{{ $heading }}</h1>
-        <p class="print-report-period">{{ $period }}</p>
-        {{ $slot }}
-    </div>
-</header>
+<x-layouts.document-letterhead />
+<div class="document-title">
+    <h1>{{ $heading }}</h1>
+    <p>{{ $period }}</p>
+    {{ $slot }}
+</div>

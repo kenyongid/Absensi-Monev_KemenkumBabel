@@ -1,21 +1,21 @@
-# SIJARIN Kemenkum Babel
+# PARAI Kemenkum Babel
 
-SIJARIN (Sistem Absensi dan Jurnal Kegiatan Harian) adalah aplikasi internal Kanwil Kementerian Hukum Kepulauan Bangka Belitung untuk presensi dan pemantauan aktivitas pegawai Non-ASN.
+PARAI (Presensi, Aktivitas, Rekap, dan Administrasi Izin) adalah aplikasi internal Kanwil Kementerian Hukum Kepulauan Bangka Belitung untuk presensi dan pemantauan aktivitas pegawai Non-ASN.
 
 ## Fitur
 
 - Presensi masuk dan pulang dengan foto langsung dari kamera dan validasi lokasi. Akses dari HP menggunakan HTTPS agar kamera dan lokasi tersedia.
 - Monev harian dengan pilihan kamera depan atau belakang dan bukti foto.
-- Pengajuan izin dan cuti dengan lampiran. Cuti tahunan memiliki kuota 24 hari kerja per akun per tahun kalender, termasuk pengajuan yang sedang menunggu peninjauan.
+- Pengajuan izin dan cuti dengan lampiran. Cuti tahunan memiliki kuota 12 hari kerja per akun per tahun kalender. Persetujuan mengurangi saldo, sementara pengajuan yang menunggu dicadangkan dan ditampilkan terpisah.
 - Dashboard per tanggal dan divisi, kalender hari libur, serta rekap gabungan kehadiran dan Monev yang bisa dicetak atau disimpan sebagai PDF.
-- Masuk dengan username, verifikasi OTP email untuk Admin, dan reset kata sandi melalui email. Pengajuan baru mengirim notifikasi email kepada Admin dan Kabag aktif.
+- Masuk dengan username, verifikasi OTP email untuk Admin, dan reset kata sandi melalui email. Pengajuan baru mengirim notifikasi email kepada Admin dan Supervisor aktif.
 
 ## Hak akses
 
 | Peran | Akses utama |
 | --- | --- |
 | Pegawai Non-ASN | Mengisi presensi dan Monev, mengajukan izin atau cuti, dan melihat rekapan sendiri. |
-| Kabag / Supervisor | Memantau pegawai, meninjau izin atau cuti, dan membuka laporan. |
+| Supervisor | Memantau pegawai, meninjau izin atau cuti, dan membuka laporan. |
 | Admin | Akses peninjauan dan laporan, pengelolaan akun dan perusahaan, serta pengaturan presensi dan hari libur. |
 | Tim Outsourcing | Akses baca untuk pemantauan pegawai sesuai perusahaan dan riwayat penempatannya. |
 
@@ -48,6 +48,6 @@ Jika pindah dari instalasi yang sudah digunakan, ikuti [langkah pemulihan data s
 
 ## Dokumentasi tim
 
-[Panduan developer SIJARIN](README-DEVELOPER.md) memuat peta kode, aturan penempatan file, konfigurasi lokal, dan langkah verifikasi sebelum menggabungkan perubahan.
+[Panduan developer PARAI](README-DEVELOPER.md) memuat peta kode, aturan penempatan file, konfigurasi lokal, dan langkah verifikasi sebelum menggabungkan perubahan.
 
-© 2026 Fadhil Raihan · SIJARIN Kemenkum Babel
+© 2026 Fadhil Raihan · PARAI Kemenkum Babel

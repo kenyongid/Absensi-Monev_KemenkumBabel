@@ -20,7 +20,7 @@
             <input id="recap-year" name="year" type="number" value="{{ $year }}" min="1900" max="9998" class="w-24 text-sm border border-gray-300 rounded-lg p-2 bg-gray-50" required>
         </div>
 
-        {{-- Filter Pegawai (Admin & Supervisor / Kabag) --}}
+        {{-- Filter Pegawai (Admin & Supervisor) --}}
         @if($canManageAll)
             <div class="flex items-center gap-2">
                 <label for="recap-employee" class="text-xs font-semibold text-gray-700">Pegawai</label>

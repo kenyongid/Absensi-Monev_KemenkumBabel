@@ -16,12 +16,12 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'SIJARIN Kemenkum Babel'),
+    'name' => env('APP_NAME', 'PARAI Kemenkum Babel'),
     'creator_name' => env('APP_CREATOR_NAME', 'Fadhil Raihan'),
     'creator_mark' => env('APP_CREATOR_MARK', 'FR'),
     'admin_whatsapp' => env('ADMIN_SUPPORT_WHATSAPP'),
 
-    'brand_description' => 'Sistem Absensi dan Jurnal Kegiatan Harian Non-ASN',
+    'brand_description' => 'Presensi, Aktivitas, Rekap, dan Administrasi Izin Non-ASN',
 
     /*
     |--------------------------------------------------------------------------
@@ -170,7 +170,6 @@ return [
          */
         App\Providers\AppServiceProvider::class,
         App\Providers\AuthServiceProvider::class,
-        // App\Providers\BroadcastServiceProvider::class,
         App\Providers\EventServiceProvider::class,
         App\Providers\RouteServiceProvider::class,
         Mckenziearts\Notify\LaravelNotifyServiceProvider::class

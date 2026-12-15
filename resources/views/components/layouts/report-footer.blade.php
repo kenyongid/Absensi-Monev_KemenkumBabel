@@ -1,13 +1,20 @@
-@props(['qrSvg', 'qrReference', 'date', 'signer', 'signerRole', 'approvalRole'])
+@props(['qrSvg', 'qrReference', 'date', 'signer', 'signerRole', 'approvalRole', 'approvalName' => null, 'signatureUrl' => null, 'signatureQr' => null, 'monitoring' => false])
 
 <footer class="print-report-footer">
     <div class="print-report-signatures">
         <section aria-label="Pengesahan laporan">
-            <p class="print-report-muted">Mengetahui</p>
-            <p class="font-semibold">{{ $approvalRole }}</p>
-            <div class="print-report-qr">{!! $qrSvg !!}</div>
-            <p class="print-report-muted">Referensi penerbitan <strong>{{ $qrReference }}</strong></p>
-            <p class="mt-2 font-semibold">Kasubag Kepegawaian & Tata Usaha</p>
+            @if($monitoring)
+                <p class="font-semibold">Rekap pemantauan</p>
+            @else
+                <p class="print-report-muted">{{ $approvalName ? 'Disetujui oleh' : 'Mengetahui' }}</p>
+                <p class="font-semibold">{{ $approvalRole }}</p>
+                <x-layouts.signature-qr :url="$signatureUrl" :svg="$signatureQr" />
+                <p class="mt-2 font-semibold">{{ $approvalName ?? 'Kasubag Kepegawaian & Tata Usaha' }}</p>
+            @endif
+            @if($qrSvg)
+                <div class="print-report-qr">{!! $qrSvg !!}</div>
+                <p class="print-report-muted">Referensi penerbitan <strong>{{ $qrReference }}</strong></p>
+            @endif
         </section>
         <section aria-label="Pihak yang menandatangani">
             <p class="print-report-muted">{{ $date }}</p>

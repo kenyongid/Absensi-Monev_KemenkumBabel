@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Log;
 class AttendanceReviewController extends Controller
 {
     // AWAL Catat tinjauan presensi
-    // Aksi untuk Admin dan Kabag. Tinjauan terpisah dari status kehadiran.
+    // Aksi untuk Admin dan Supervisor. Tinjauan terpisah dari status kehadiran.
     public function update(Request $request, Attendance $attendance)
     {
         abort_unless($attendance->check_in_time, 404);

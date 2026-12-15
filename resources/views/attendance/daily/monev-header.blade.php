@@ -10,7 +10,7 @@
                 @if($monevClosingTime)
                     Batas pengisian pukul {{ $monevClosingTime }} WIB.
                 @else
-                    Pengisian dibuka sampai absen pulang shift malam.
+                    Pengisian dibuka sampai absen pulang.
                 @endif
             </p>
         @endif

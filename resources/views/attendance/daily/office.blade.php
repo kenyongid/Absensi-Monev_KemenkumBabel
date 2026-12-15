@@ -10,11 +10,7 @@
         <div>
             <h4 class="text-sm font-semibold text-gray-800">{{ $office->office_name }}</h4>
             <p class="text-xs text-gray-500">
-                @if($schedule === 'wfa' && !$securityShifts)
-                    Jumat WFA · Foto dan GPS diperlukan · Radius kantor tidak berlaku ·
-                @else
-                    Radius kantor {{ $office->radius_meters }} meter ·
-                @endif
+                Radius kantor {{ $office->radius_meters }} meter ·
                 @if($securityShifts)
                     Jam masuk dan pulang mengikuti shift Satpam.
                 @else

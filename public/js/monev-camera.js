@@ -3,12 +3,10 @@ if (monevForm) {
     const video = document.getElementById('monev-camera');
     const toggle = document.getElementById('monev-camera-toggle');
     const switchCamera = document.getElementById('monev-camera-switch');
-    const correctMirror = document.getElementById('monev-camera-correct');
     const capture = document.getElementById('monev-camera-capture');
     const status = document.getElementById('monev-camera-status');
     const previews = document.getElementById('monev-photo-previews');
     const photos = new Map();
-    const mirrorCorrections = new Set();
     const maxPhotos = 3;
     let facing = 'environment';
     let opening = false;
@@ -21,10 +19,6 @@ if (monevForm) {
         toggle.textContent = active ? 'Tutup kamera' : 'Buka kamera';
         toggle.disabled = opening;
         switchCamera.hidden = !active;
-        correctMirror.hidden = !active;
-        const corrected = active && mirrorCorrections.has(facing);
-        correctMirror.setAttribute('aria-pressed', String(corrected));
-        video.classList.toggle('is-mirror-corrected', corrected);
         capture.hidden = !active;
         capture.disabled = !active || capturing || photos.size >= maxPhotos || !video.videoWidth;
     }
@@ -34,6 +28,7 @@ if (monevForm) {
         opening = false;
         video.srcObject?.getTracks().forEach(track => track.stop());
         video.srcObject = null;
+        video.classList.remove('is-selfie-preview');
         updateCameraControls();
     }
 
@@ -51,6 +46,7 @@ if (monevForm) {
 
         try {
             let stream;
+            let requestedFacing = direction;
             try {
                 stream = await navigator.mediaDevices.getUserMedia({
                     video: { facingMode: { exact: direction } }, audio: false,
@@ -59,6 +55,7 @@ if (monevForm) {
                 if (!allowDefault || !['NotFoundError', 'OverconstrainedError'].includes(error.name)) throw error;
                 if (request !== cameraRequest) return;
                 stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                requestedFacing = 'user';
             }
 
             if (request !== cameraRequest) {
@@ -66,7 +63,8 @@ if (monevForm) {
                 return;
             }
 
-            facing = stream.getVideoTracks()[0].getSettings().facingMode || direction;
+            facing = stream.getVideoTracks()[0].getSettings().facingMode || requestedFacing;
+            video.classList.toggle('is-selfie-preview', facing === 'user');
             video.srcObject = stream;
             status.textContent = 'Arahkan kamera, lalu tekan Ambil foto.';
         } catch (error) {
@@ -96,14 +94,6 @@ if (monevForm) {
     });
 
     switchCamera.addEventListener('click', () => openCamera(facing === 'environment' ? 'user' : 'environment'));
-    correctMirror.addEventListener('click', () => {
-        if (mirrorCorrections.has(facing)) {
-            mirrorCorrections.delete(facing);
-        } else {
-            mirrorCorrections.add(facing);
-        }
-        updateCameraControls();
-    });
     video.addEventListener('loadeddata', updateCameraControls);
     window.addEventListener('pagehide', closeCamera);
 
@@ -117,11 +107,7 @@ if (monevForm) {
             const scale = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight));
             canvas.width = Math.round(video.videoWidth * scale);
             canvas.height = Math.round(video.videoHeight * scale);
-            const context = canvas.getContext('2d');
-            if (mirrorCorrections.has(facing)) {
-                context.setTransform(-1, 0, 0, 1, canvas.width, 0);
-            }
-            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+            canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
             const photo = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.8));
             if (!photo || photo.size > 3 * 1024 * 1024) {
                 status.textContent = 'Foto gagal disimpan. Silakan ambil ulang.';
@@ -134,7 +120,7 @@ if (monevForm) {
             const image = document.createElement('img');
             image.src = url;
             image.alt = 'Foto kegiatan yang diambil';
-            image.className = 'size-16 rounded-lg border border-indigo-200 object-cover';
+            image.className = 'attendance-camera-frame size-16 rounded-lg border border-indigo-200 object-contain';
             const remove = document.createElement('button');
             remove.type = 'button';
             remove.textContent = 'Hapus foto';

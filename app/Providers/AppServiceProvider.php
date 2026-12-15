@@ -25,8 +25,8 @@ class AppServiceProvider extends ServiceProvider
         ResetPassword::toMailUsing(function (User $user, string $token) {
             $path = route('password.reset', ['token' => $token, 'email' => $user->email], false);
             return (new MailMessage())
-                ->subject('Reset kata sandi SIJARIN')
-                ->line('Ada permintaan untuk mengatur ulang kata sandi akun SIJARIN Anda.')
+                ->subject('Reset kata sandi PARAI')
+                ->line('Ada permintaan untuk mengatur ulang kata sandi akun PARAI Anda.')
                 ->action('Atur ulang kata sandi', rtrim(config('app.url'), '/') . $path)
                 ->line('Tautan berlaku ' . config('auth.passwords.users.expire') . ' menit dan hanya bisa dipakai sekali.')
                 ->line('Abaikan email ini jika Anda tidak meminta reset kata sandi.');

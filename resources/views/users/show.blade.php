@@ -58,7 +58,7 @@
                 </div>
                 <div>
                     <dt class="text-xs text-gray-600">Akses akun</dt>
-                    <dd class="text-sm font-semibold">{{ ['admin' => 'Administrator', 'supervisor' => 'Kabag / Supervisor', 'outsourcing' => 'Outsourcing', 'user' => 'Pengguna'][$user->role] ?? $user->role }}</dd>
+                    <dd class="text-sm font-semibold">{{ ['admin' => 'Administrator', 'supervisor' => 'Supervisor', 'outsourcing' => 'Outsourcing', 'user' => 'Pengguna'][$user->role] ?? $user->role }}</dd>
                 </div>
                 <div>
                     <dt class="text-xs text-gray-600">Divisi / jabatan</dt>

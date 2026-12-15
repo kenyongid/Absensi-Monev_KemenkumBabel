@@ -44,11 +44,10 @@
                 <p class="mb-1 text-xs font-semibold text-gray-700">3. Bukti Foto Kegiatan (Opsional, maksimal 3 foto)</p>
                 <div class="rounded-xl border border-indigo-100 bg-white p-3">
                     <video id="monev-camera" autoplay playsinline muted hidden
-                        class="attendance-camera-video mb-3 max-h-80 w-full rounded-lg bg-slate-900 object-contain"></video>
+                        class="attendance-camera-frame mb-3 max-h-80 w-full rounded-lg bg-slate-900 object-contain"></video>
                     <div class="flex flex-wrap gap-2">
                         <button type="button" id="monev-camera-toggle" class="app-action app-action-secondary">Buka kamera</button>
                         <button type="button" id="monev-camera-switch" class="app-action app-action-secondary" hidden>Ganti kamera</button>
-                        <button type="button" id="monev-camera-correct" class="app-action app-action-secondary" aria-pressed="false" hidden>Koreksi cermin</button>
                         <button type="button" id="monev-camera-capture" class="app-action" hidden disabled>Ambil foto</button>
                     </div>
                     <p id="monev-camera-status" role="status" class="mt-2 text-xs text-slate-700"></p>

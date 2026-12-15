@@ -35,6 +35,9 @@
             </div>
 
             @include('admin.edit.profile-fields')
+            @if($employee->user_id)
+                @include('admin.edit.signature-field')
+            @endif
             @include('admin.edit.password-fields')
             @include('admin.edit.actions')
         </form>

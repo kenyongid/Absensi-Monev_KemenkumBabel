@@ -71,7 +71,7 @@
 .app-intro-card {
     display: grid;
     justify-items: center;
-    gap: .75rem;
+    gap: .35rem;
     padding: 1rem 1.5rem;
     border: 1px solid #d9e0eb;
     border-radius: 1rem;
@@ -84,6 +84,8 @@
 .app-intro-card img {
     object-fit: contain;
 }
+.app-intro-card strong { line-height: 1.15; }
+.app-intro-card span { font-size: .875rem; font-weight: 650; }
 @media (prefers-reduced-motion: no-preference) {
     .app-intro-card { animation: app-intro-fade 1s ease-out both; }
     .app-intro-card img { animation: app-intro-bounce .35s ease-out; }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\OfficeSetting;
+use App\Support\WorkCalendar;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -65,6 +66,16 @@ class AttendanceSettingsController extends Controller
         if ($validated['check_out_start'] < $validated['check_in_end']) {
             throw ValidationException::withMessages([
                 'check_out_start' => 'Jam buka absen pulang harus sama dengan atau setelah batas tepat waktu.',
+            ]);
+        }
+        if ($validated['check_in_end'] >= WorkCalendar::FRIDAY_MONEV_END . ':00') {
+            throw ValidationException::withMessages([
+                'check_in_end' => 'Batas tepat waktu harus sebelum penutupan Monev Jumat pukul ' . WorkCalendar::FRIDAY_MONEV_END . ' WIB.',
+            ]);
+        }
+        if ($validated['check_out_start'] < WorkCalendar::REGULAR_MONEV_END . ':00') {
+            throw ValidationException::withMessages([
+                'check_out_start' => 'Jam buka absen pulang Senin–Kamis paling awal pukul ' . WorkCalendar::REGULAR_MONEV_END . ' WIB.',
             ]);
         }
 

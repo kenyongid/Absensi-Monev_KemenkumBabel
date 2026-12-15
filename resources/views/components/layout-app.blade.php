@@ -7,7 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title }} | {{ config('app.name') }}</title>
-    <link rel="icon" type="image/png" href="{{ asset('sijarin-icon.png') }}">
+    <x-layouts.favicon />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css"
         media="print" onload="this.media='all'">
     <noscript>
@@ -21,7 +21,8 @@
     @if(auth()->check() && session('show_app_intro'))
     <div class="app-intro" data-app-intro hidden aria-hidden="true">
         <div class="app-intro-card">
-            <img src="{{ asset('sijarin-logo.webp') }}" alt="" width="72" height="72">
+            <x-layouts.brand-mark size="104" />
+            <strong>PARAI</strong>
             <span>Pasti Solusi</span>
         </div>
     </div>

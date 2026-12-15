@@ -18,7 +18,7 @@ final class ReportVerification
         'leave' => 'Bukti pengajuan izin atau cuti',
     ];
 
-    public static function render(string $view, array $data, string $report, int $size): Response
+    public static function render(string $view, array $data, string $report, int $size, ?string $signer = null): Response
     {
         $reference = Str::upper(Str::random(12));
         $qrPlaceholder = '<!-- sapa-qr-' . $reference . ' -->';
@@ -35,15 +35,21 @@ final class ReportVerification
             'reference' => $reference,
             'issued' => now(WorkCalendar::TIMEZONE)->toIso8601String(),
             'fingerprint' => $fingerprint,
+            ...($signer ? ['signed_by' => $signer] : []),
         ], absolute: false);
-
-        $writer = new Writer(new ImageRenderer(new RendererStyle($size), new SvgImageBackEnd()));
-        $svg = $writer->writeString(rtrim(config('app.url'), '/') . $path);
 
         return response(str_replace(
             [$qrPlaceholder, $hashPlaceholder],
-            [substr($svg, strpos($svg, '<svg')), $fingerprint],
+            [self::qrSvg($path, $size), $fingerprint],
             $html,
         ))->header('Cache-Control', 'private, no-store');
+    }
+
+    public static function qrSvg(string $path, int $size): string
+    {
+        $writer = new Writer(new ImageRenderer(new RendererStyle($size), new SvgImageBackEnd()));
+        $svg = $writer->writeString(rtrim(config('app.url'), '/') . $path);
+
+        return substr($svg, strpos($svg, '<svg'));
     }
 }

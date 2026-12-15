@@ -125,11 +125,11 @@
                         @unless($limited)
                         <td class="leave-table-actions py-3 px-3 text-center">
                             <div class="flex flex-wrap items-center justify-center gap-1.5">
-                                {{-- Tombol Cetak Bukti Izin (TTD QR) jika Disetujui --}}
+                                {{-- Tombol Cetak Bukti Izin jika Disetujui --}}
                                 @if(!$limited && $item->status === 'approved')
                                     <a href="{{ route('administration.print', $item->id) }}" target="_blank"
                                         class="leave-print-button btn-colorful bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold shadow-md transition inline-flex items-center gap-1.5 border border-transparent"
-                                        title="Cetak bukti izin dengan QR verifikasi">
+                                        title="Cetak bukti izin">
                                         <svg class="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" /></svg>
                                         <span>Cetak bukti</span>
                                     </a>
@@ -137,9 +137,12 @@
 
                                 {{-- Tombol Setujui / Tolak bagi Admin & Supervisor --}}
                                 @if(in_array(auth()->user()->role, ['admin', 'supervisor']) && $item->status === 'pending')
+                                    @if(auth()->user()->role === 'admin')
+                                        <x-layouts.supervisor-select :id="'leave-signer-'.$item->id" :supervisors="$supervisors" :form="'approve-leave-'.$item->id" />
+                                    @endif
                                     <div class="leave-decision-group">
                                         {{-- AWAL Form persetujuan izin dan cuti --}}
-                                        <form action="{{ route('administration.approve', $item->id) }}" method="POST" data-leave-confirm="approve">
+                                        <form id="approve-leave-{{ $item->id }}" action="{{ route('administration.approve', $item->id) }}" method="POST" data-leave-confirm="approve">
                                             @csrf
                                             <button type="submit" class="app-action app-action-success leave-decision">Setujui</button>
                                         </form>

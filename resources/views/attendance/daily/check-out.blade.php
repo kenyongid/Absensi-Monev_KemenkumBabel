@@ -18,9 +18,9 @@
         @endif
     </div>
 
-    @if(isset($securityShifts[$attendance?->shift]))
+    @if($checkOutShift)
         <p class="mb-3 text-xs text-gray-600">
-            Shift {{ $securityShifts[$attendance->shift]['label'] }} · {{ $attendance->date->format('d/m/Y') }}
+            {{ $checkOutShift['label'] }} · {{ $attendance->date->format('d/m/Y') }}
         </p>
     @endif
 
@@ -51,7 +51,11 @@
             @if(!$canCheckOut)
                 <p class="mt-1">Absen pulang dibuka mulai pukul {{ $checkOutStartTime }} WIB.</p>
             @endif
-            <a href="#monev-section" class="mt-2 inline-block font-semibold underline">Lihat kegiatan Monev</a>
+            @if($isBeforeClosingTime)
+                <a href="#monev-section" class="mt-2 inline-block font-semibold underline">Lengkapi Monev sebelum {{ $monevClosingTime }} WIB</a>
+            @else
+                <p class="mt-2">Pengisian Monev sudah ditutup. Hubungi Admin atau Supervisor jika perlu peninjauan.</p>
+            @endif
         </div>
     @elseif($attendance && $attendance->check_in_time && !$canCheckOut)
         <div class="rounded-xl bg-gray-50 p-4 text-sm text-gray-600">
@@ -61,12 +65,12 @@
     @elseif($attendance && $attendance->check_in_time)
         {{-- Form Absen Pulang Kamera (Hanya Foto Wajah) --}}
         <div class="space-y-4">
-            <p class="text-xs text-gray-600">{{ $schedule === 'wfa' && !$securityShifts ? 'Ambil foto wajah dan aktifkan GPS untuk absen pulang WFA.' : 'Ambil foto wajah pulang Anda di area kantor sebelum meninggalkan tempat tugas.' }}</p>
+            <p class="text-xs text-gray-600">Ambil foto wajah pulang Anda di area kantor sebelum meninggalkan tempat tugas.</p>
 
             <div class="relative bg-gray-900 rounded-xl overflow-hidden aspect-video flex items-center justify-center border-2 border-gray-300">
-                <video id="videoCheckOut" class="attendance-camera-video w-full h-full object-cover hidden" autoplay playsinline muted></video>
+                <video id="videoCheckOut" class="attendance-camera-frame w-full h-full object-cover hidden" autoplay playsinline muted></video>
                 <canvas id="canvasCheckOut" class="hidden"></canvas>
-                <img id="previewCheckOut" class="hidden w-full h-full object-cover" />
+                <img id="previewCheckOut" class="attendance-camera-frame hidden w-full h-full object-cover" alt="Pratinjau foto absen pulang" />
 
                 <div id="placeholderCheckOut" class="text-center p-4">
                     <svg class="size-12 mx-auto text-gray-400 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">

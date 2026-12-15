@@ -7,6 +7,7 @@ use App\Models\Employee;
 use App\Models\Role;
 use App\Models\OutsourcingCompany;
 use App\Support\OutsourcingHistory;
+use App\Support\SupervisorApproval;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -164,6 +165,9 @@ class AdminController extends Controller
           'employee' => $employee,
           'roles' => $roles,
           'statuses' => $statuses,
+          'signatureImage' => $employee->user?->role === 'supervisor'
+              ? SupervisorApproval::signatureImage($employee->user->supervisor_signature_path)
+              : null,
           'outsourcingCompanies' => OutsourcingCompany::orderBy('name')->pluck('name'),
         ]);
     }
@@ -190,6 +194,10 @@ class AdminController extends Controller
               Rule::unique('users', 'email')->ignore($employee->user_id),
           ],
           'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+          'signature' => [
+              Rule::prohibitedIf($role !== 'supervisor' || !$employee->user_id),
+              'nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:1024', 'dimensions:max_width=2400,max_height=1600',
+          ],
           'nik' => 'nullable|string|max:255|unique:employees,nik,' . $employee->id,
           'status' => ['nullable', Rule::in(Employee::getStatuses())],
           'outsourcing_company' => [
@@ -212,6 +220,9 @@ class AdminController extends Controller
           'photo.image' => 'Pilih file foto yang valid.',
           'photo.mimes' => 'Format foto harus JPG, PNG, atau WebP.',
           'photo.max' => 'Ukuran foto maksimal 5 MB.',
+          'signature.prohibited' => 'Tanda tangan hanya dapat diunggah untuk akun Supervisor.',
+          'signature.max' => 'Gambar tanda tangan maksimal 1 MB.',
+          'signature.dimensions' => 'Dimensi maksimal tanda tangan adalah 2400 × 1600 piksel.',
         ]);
 
         $userUpdates = array_filter([
@@ -223,16 +234,26 @@ class AdminController extends Controller
         ], fn ($value) => $value !== null);
 
         $newPhoto = null;
-        if ($request->hasFile('photo')) {
-            $newPhoto = $request->file('photo')->store('users-image', 'employee-files');
-            if ($newPhoto === false) {
-                throw ValidationException::withMessages(['photo' => 'Foto gagal ditulis ke penyimpanan.']);
-            }
-            $validated['photo'] = $newPhoto;
-        }
+        $newSignature = null;
+        unset($validated['signature']);
 
+        // AWAL Simpan unggahan dan perubahan profil dalam satu alur
         try {
-            $previousPhoto = DB::transaction(function () use ($employee, $validated, $userUpdates, $role) {
+            if ($request->hasFile('photo')) {
+                $newPhoto = $request->file('photo')->store('users-image', 'employee-files');
+                if (!$newPhoto) {
+                    throw ValidationException::withMessages(['photo' => 'Foto gagal ditulis ke penyimpanan.']);
+                }
+                $validated['photo'] = $newPhoto;
+            }
+            if ($request->hasFile('signature')) {
+                $newSignature = $request->file('signature')->store('supervisor-signatures', 'employee-files');
+                if (!$newSignature) {
+                    throw ValidationException::withMessages(['signature' => 'Tanda tangan gagal disimpan. Silakan coba lagi.']);
+                }
+            }
+
+            $previousPhoto = DB::transaction(function () use ($employee, $validated, $userUpdates, $role, $newSignature) {
                 $account = $employee->user()->lockForUpdate()->first();
                 $current = Employee::lockForUpdate()->findOrFail($employee->id);
                 $previousPhoto = $current->photo;
@@ -245,9 +266,16 @@ class AdminController extends Controller
                     $validated['outsourcing_company_id'] = $this->outsourcingCompanyId($validated['outsourcing_company']);
                     unset($validated['outsourcing_company']);
                 }
+                if ($newSignature && (!$account || ($userUpdates['role'] ?? $account->role) !== 'supervisor')) {
+                    throw ValidationException::withMessages(['signature' => 'Tanda tangan hanya dapat diunggah untuk akun Supervisor.']);
+                }
                 $current->update($validated);
                 if ($account) {
                     $account->fill($userUpdates);
+                    if ($newSignature) {
+                        // Dokumen yang sudah disetujui tetap menggunakan versi sebelumnya.
+                        $account->forceFill(['supervisor_signature_path' => $newSignature]);
+                    }
                     $accessChanged = $account->isDirty(['role', 'email', 'password'])
                         || $current->wasChanged('outsourcing_company_id');
                     if ($account->isDirty('email')) {
@@ -274,8 +302,9 @@ class AdminController extends Controller
                 return $previousPhoto;
             });
         } catch (\Throwable $e) {
-            if ($newPhoto) {
-                Storage::disk('employee-files')->delete($newPhoto);
+            $newFiles = array_filter([$newPhoto, $newSignature]);
+            if ($newFiles) {
+                Storage::disk('employee-files')->delete($newFiles);
             }
             throw $e;
         }
@@ -283,6 +312,12 @@ class AdminController extends Controller
         if ($newPhoto && $previousPhoto && $previousPhoto !== $newPhoto) {
             Storage::disk('employee-files')->delete($previousPhoto);
         }
+        if ($newSignature) {
+            \Illuminate\Support\Facades\Log::notice('supervisor.signature_updated', [
+                'actor_id' => $request->user()->id, 'supervisor_id' => $employee->user_id,
+            ]);
+        }
+        // AKHIR Simpan unggahan dan perubahan profil dalam satu alur
 
         return redirect()->route('admin.index')->with('success', 'Data pegawai berhasil diperbarui.');
     }

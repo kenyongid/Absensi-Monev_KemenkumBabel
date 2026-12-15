@@ -83,5 +83,19 @@
             fileInput.value = '';
             fileInput.dispatchEvent(new Event('change'));
         });
+
+        const signatureField = document.getElementById('signature-field');
+        if (signatureField) {
+            const role = document.getElementById('system_role');
+            const signatureInput = document.getElementById('supervisor-signature');
+            function syncSignatureField() {
+                const showSignature = role.value === 'supervisor';
+                signatureField.hidden = !showSignature;
+                signatureInput.disabled = !showSignature;
+                if (!showSignature) signatureInput.value = '';
+            }
+            role.addEventListener('change', syncSignatureField);
+            syncSignatureField();
+        }
     })();
 </script>

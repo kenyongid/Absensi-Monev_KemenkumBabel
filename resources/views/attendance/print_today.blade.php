@@ -6,20 +6,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ $title }} | {{ config('app.name') }}</title>
     <meta name="sijarin-report-fingerprint" content="{{ $reportFingerprint }}">
-    <link rel="icon" type="image/png" href="{{ asset('sijarin-icon.png') }}">
+    <link rel="icon" type="image/png" href="{{ asset('kemenkum.png') }}">
     @vite('resources/css/app.css')
-    <style>
-        @media print {
-            .no-print { display: none !important; }
-            body { font-size: 11pt; }
-            @page { margin: 1.5cm; }
-        }
-    </style>
 </head>
-<body class="print-report bg-white text-gray-900">
+<body class="print-report print-report-wide formal-document bg-white">
     <x-layouts.report-header
         heading="Laporan presensi dan aktivitas harian"
-        :office="$office->office_name"
         :period="$todayFormatted . ' · Tenaga Non-ASN / PPNPN'"
         :back-url="route('dashboard')"
         back-label="Kembali ke Dashboard" />
@@ -30,7 +22,7 @@
                 <tr class="bg-gray-100 text-center font-bold">
                     <th class="border border-gray-400 p-2 w-8">No</th>
                     <th class="border border-gray-400 p-2">Nama Pegawai</th>
-                    <th class="border border-gray-400 p-2 w-28">Jabatan / Role</th>
+                    <th class="border border-gray-400 p-2 w-28">Divisi</th>
                     <th class="border border-gray-400 p-2 w-28">NIK</th>
                     <th class="border border-gray-400 p-2 w-16">Masuk</th>
                     <th class="border border-gray-400 p-2 w-16">Pulang</th>

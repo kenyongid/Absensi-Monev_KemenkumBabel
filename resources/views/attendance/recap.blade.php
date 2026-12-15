@@ -2,6 +2,9 @@
 <x-layouts.layout :title="$title" :active="$active">
     <div class="max-w-7xl mx-auto">
         @include('attendance.recap.header')
+        @if(auth()->user()->canSubmitAttendance())
+            @include('attendance.recap.request-card')
+        @endif
         @if($errors->hasAny(['review_status', 'review_note']))
             <p role="alert" class="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{{ $errors->first('review_status') ?: $errors->first('review_note') }}</p>
         @endif

@@ -117,6 +117,7 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'supervisor_signature_path',
     ];
 
     /**

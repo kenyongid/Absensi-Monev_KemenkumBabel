@@ -6,6 +6,9 @@ use App\Models\Administration;
 use App\Models\Attendance;
 use App\Models\User;
 use App\Notifications\LeaveSubmitted;
+use App\Support\AnnualLeaveQuota;
+use App\Support\ReportVerification;
+use App\Support\SupervisorApproval;
 use App\Support\WorkCalendar;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -15,8 +18,6 @@ use Carbon\Carbon;
 
 class AdministrationController extends Controller
 {
-    private const ANNUAL_LEAVE_LIMIT = 24;
-
     public function __construct()
     {
         $this->middleware('auth');
@@ -92,7 +93,7 @@ class AdministrationController extends Controller
             'active' => 'administration',
             'categories' => self::getCategories(),
             'pastLeaves' => $pastLeaves,
-            'annualLeaveBalance' => $this->currentAnnualLeaveBalance($user),
+            'annualLeaveBalances' => $this->annualLeaveBalances($user),
         ]);
     }
 
@@ -124,7 +125,7 @@ class AdministrationController extends Controller
                     'pendingLeave' => $pendingLeave,
                     'categories' => self::getCategories(),
                     'pastLeaves' => $pastLeaves,
-                    'annualLeaveBalance' => $this->currentAnnualLeaveBalance($user),
+                    'annualLeaveBalances' => $this->annualLeaveBalances($user, $pendingLeave),
                 ]);
             }
 
@@ -140,7 +141,7 @@ class AdministrationController extends Controller
                 'active' => 'administration',
                 'categories' => self::getCategories(),
                 'pastLeaves' => $pastLeaves,
-                'annualLeaveBalance' => $this->currentAnnualLeaveBalance($user),
+                'annualLeaveBalances' => $this->annualLeaveBalances($user),
             ]);
         }
 
@@ -194,6 +195,7 @@ class AdministrationController extends Controller
             'categories' => self::getCategories(),
             'stats' => $stats,
             'activeLeavesToday' => $activeLeavesToday,
+            'supervisors' => $user->role === 'admin' ? SupervisorApproval::choices() : collect(),
             'todayFormatted' => Carbon::now()->locale('id')->translatedFormat('l, d F Y'),
         ]);
     }
@@ -221,8 +223,8 @@ class AdministrationController extends Controller
         try {
             DB::beginTransaction();
             $user = User::lockForUpdate()->findOrFail($request->user()->id);
-            $dates = $this->leaveWorkDates($validated['start_date'], $validated['end_date'], $user);
-            $this->validateAnnualLeaveQuota($user, $validated['leave_category'], $dates);
+            $dates = AnnualLeaveQuota::workDates($validated['start_date'], $validated['end_date'], $user);
+            AnnualLeaveQuota::validate($user, $validated['leave_category'], $dates);
 
             if ($request->hasFile('attachment')) {
                 $attachmentPath = $request->file('attachment')->store('leave_attachments', 'employee-files');
@@ -305,7 +307,7 @@ class AdministrationController extends Controller
             'title' => 'Edit Pengajuan Izin',
             'active' => 'administration',
             'categories' => self::getCategories(),
-            'annualLeaveBalance' => $this->currentAnnualLeaveBalance(auth()->user()),
+            'annualLeaveBalances' => $this->annualLeaveBalances(auth()->user(), $administration),
         ]);
     }
 
@@ -331,8 +333,8 @@ class AdministrationController extends Controller
             $oldAttachment = DB::transaction(function () use ($administration, $request, $validated, &$newAttachment) {
                 $leave = $this->lockLeave($administration);
                 abort_unless($leave->status === 'pending', 409);
-                $dates = $this->leaveWorkDates($validated['start_date'], $validated['end_date'], $leave->user);
-                $this->validateAnnualLeaveQuota($leave->user, $validated['leave_category'], $dates, $leave->id);
+                $dates = AnnualLeaveQuota::workDates($validated['start_date'], $validated['end_date'], $leave->user);
+                AnnualLeaveQuota::validate($leave->user, $validated['leave_category'], $dates, $leave->id);
                 $oldAttachment = $leave->attachment;
                 if ($request->hasFile('attachment')) {
                     $newAttachment = $request->file('attachment')->store('leave_attachments', 'employee-files');
@@ -380,11 +382,12 @@ class AdministrationController extends Controller
             abort(403, 'Hanya admin / atasan yang dapat menyetujui izin.');
         }
 
-        DB::transaction(function () use ($request, $id) {
+        $signerId = DB::transaction(function () use ($request, $id) {
             $administration = $this->lockLeave(Administration::findOrFail($id));
             abort_unless($administration->status === 'pending', 409);
-            $dates = $this->leaveWorkDates($administration->start_date, $administration->end_date, $administration->user);
-            $this->validateAnnualLeaveQuota($administration->user, $administration->leave_category, $dates, $administration->id);
+            $signature = SupervisorApproval::signerSnapshot($request);
+            $dates = AnnualLeaveQuota::workDates($administration->start_date, $administration->end_date, $administration->user);
+            AnnualLeaveQuota::validate($administration->user, $administration->leave_category, $dates, $administration->id);
             if (Attendance::where('user_id', $administration->user_id)->whereIn('date', $dates)->whereNotNull('check_in_time')->lockForUpdate()->first(['id'])) {
                 throw \Illuminate\Validation\ValidationException::withMessages(['start_date' => 'Periode ini sudah memiliki presensi masuk. Koreksi tanggal pengajuan sebelum menyetujui.']);
             }
@@ -394,8 +397,10 @@ class AdministrationController extends Controller
                 throw \Illuminate\Validation\ValidationException::withMessages(['start_date' => 'Periode ini bertumpang tindih dengan izin yang sudah disetujui.']);
             }
             $administration->update([
+                ...$signature,
                 'status' => 'approved',
                 'lama_hari_cuti' => count($dates),
+                'approved_work_dates' => $dates,
                 'approver_id' => auth()->id(),
                 'approver_note' => $request->input('approver_note', 'Disetujui oleh atasan.'),
             ]);
@@ -410,104 +415,32 @@ class AdministrationController extends Controller
                     $this->attendanceLeaveAttributes($administration),
                 );
             }
+
+            return $signature['signer_id'];
         });
 
-        Log::notice('leave.approved', ['leave_id' => (int) $id, 'actor_id' => auth()->id()]);
+        Log::notice('leave.approved', ['leave_id' => (int) $id, 'actor_id' => auth()->id(), 'signer_id' => $signerId]);
         notify()->success('Pengajuan izin berhasil disetujui.', 'Disetujui');
         return redirect()->back();
     }
     // AKHIR Persetujuan izin dan sinkronisasi presensi
 
-    // Call inside a transaction after locking the employee's user row.
-    // AWAL Kuota cuti tahunan dan perhitungan hari kerja
-    // Validasi perubahan berjalan dalam transaksi dengan kunci akun. Tampilan saldo memakai perhitungan yang sama.
-    private function validateAnnualLeaveQuota(User $user, string $category, array $dates, ?int $ignoredId = null): void
+    // AWAL Saldo cuti untuk form pegawai
+    // Pada halaman tunggu dan edit, tampilkan juga tahun yang tercakup dalam periode pengajuan.
+    private function annualLeaveBalances(User $user, ?Administration $leave = null): array
     {
-        if ($category !== 'cuti_tahunan') {
-            return;
+        $years = [Carbon::now(WorkCalendar::TIMEZONE)->year];
+        if ($leave?->leave_category === 'cuti_tahunan') {
+            $years[] = (int) substr($leave->start_date, 0, 4);
+            $years[] = (int) substr($leave->end_date, 0, 4);
         }
 
-        $requestedDaysByYear = array_count_values(array_map(fn ($date) => substr($date, 0, 4), $dates));
-        foreach ($requestedDaysByYear as $year => $requestedDays) {
-            $remainingDays = $this->remainingAnnualLeave($user, $year, $ignoredId, lock: true);
-            if ($requestedDays > $remainingDays) {
-                throw \Illuminate\Validation\ValidationException::withMessages([
-                    'end_date' => "Sisa kuota cuti tahunan {$year} adalah {$remainingDays} hari kerja. Pengajuan ini membutuhkan {$requestedDays} hari kerja pada tahun tersebut.",
-                ]);
-            }
-        }
+        return array_map(fn ($year) => AnnualLeaveQuota::balance($user, $year), array_unique($years));
     }
-
-    private function currentAnnualLeaveBalance(User $user): array
-    {
-        $year = Carbon::now(WorkCalendar::TIMEZONE)->year;
-
-        return [
-            'year' => $year,
-            'limit' => self::ANNUAL_LEAVE_LIMIT,
-            'remaining' => $this->remainingAnnualLeave($user, $year),
-        ];
-    }
-
-    private function remainingAnnualLeave(User $user, int $year, ?int $ignoredId = null, bool $lock = false): int
-    {
-        $yearStart = "{$year}-01-01";
-        $yearEnd = "{$year}-12-31";
-        $leaves = Administration::where('user_id', $user->id)
-            ->where('leave_category', 'cuti_tahunan')
-            ->whereIn('status', ['pending', 'approved'])
-            ->where('start_date', '<=', $yearEnd)
-            ->where('end_date', '>=', $yearStart)
-            ->when($ignoredId !== null, fn ($query) => $query->whereKeyNot($ignoredId))
-            ->when($lock, fn ($query) => $query->lockForUpdate())
-            ->get(['start_date', 'end_date']);
-
-        if ($leaves->isEmpty()) {
-            return self::ANNUAL_LEAVE_LIMIT;
-        }
-
-        $holidays = WorkCalendar::holidays(Carbon::parse($yearStart), Carbon::parse($yearEnd));
-        $security = $user->employee?->role?->name === 'Satpam';
-        $usedDays = 0;
-        foreach ($leaves as $leave) {
-            $start = Carbon::parse(max($yearStart, $leave->start_date), WorkCalendar::TIMEZONE);
-            $end = Carbon::parse(min($yearEnd, $leave->end_date), WorkCalendar::TIMEZONE);
-            $usedDays += count($this->scheduledWorkDates($start, $end, $holidays, $security));
-        }
-
-        return max(0, self::ANNUAL_LEAVE_LIMIT - $usedDays);
-    }
-
-    private function leaveWorkDates(string $from, string $to, User $user): array
-    {
-        $start = Carbon::parse($from, WorkCalendar::TIMEZONE);
-        $end = Carbon::parse($to, WorkCalendar::TIMEZONE);
-        if ($end->lt($start) || $start->diffInDays($end) >= 366) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['end_date' => 'Periode izin atau cuti maksimal 366 hari kalender.']);
-        }
-        $holidays = WorkCalendar::holidays($start, $end);
-        $security = $user->employee?->role?->name === 'Satpam';
-        $dates = $this->scheduledWorkDates($start, $end, $holidays, $security);
-        if (!$dates) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['end_date' => 'Periode yang dipilih tidak berisi hari kerja.']);
-        }
-        return $dates;
-    }
-
-    private function scheduledWorkDates(Carbon $start, Carbon $end, \Illuminate\Support\Collection $holidays, bool $security): array
-    {
-        $dates = [];
-        for ($day = $start->copy(); $day->lte($end); $day->addDay()) {
-            if (WorkCalendar::worksOn($day, $holidays, $security)) {
-                $dates[] = $day->toDateString();
-            }
-        }
-        return $dates;
-    }
-    // AKHIR Kuota cuti tahunan dan perhitungan hari kerja
+    // AKHIR Saldo cuti untuk form pegawai
 
     // AWAL Penolakan, penghapusan, dan pemulihan presensi
-    // Admin dan Kabag hanya menghapus setelah keputusan. Pemohon bisa membatalkan pengajuan miliknya yang masih menunggu.
+    // Admin dan Supervisor hanya menghapus setelah keputusan. Pemohon bisa membatalkan pengajuan miliknya yang masih menunggu.
     public function reject(Request $request, $id)
     {
         if (!in_array(auth()->user()->role, ['admin', 'supervisor'])) {
@@ -585,7 +518,8 @@ class AdministrationController extends Controller
     {
         $attributes = $this->attendanceLeaveAttributes($leave);
         $attendances = Attendance::where('user_id', $leave->user_id)
-            ->whereBetween('date', [$leave->start_date, $leave->end_date])
+            ->whereDate('date', '>=', $leave->start_date)
+            ->whereDate('date', '<=', $leave->end_date)
             ->where($attributes)
             ->lockForUpdate()
             ->get();
@@ -601,7 +535,12 @@ class AdministrationController extends Controller
 
         foreach ($attendances as $attendance) {
             $date = $attendance->date->toDateString();
-            $activeLeave = $otherLeaves->first(fn (Administration $other) => $other->start_date <= $date && $other->end_date >= $date);
+            if ($leave->approved_work_dates !== null && !in_array($date, $leave->approved_work_dates, true)) {
+                continue;
+            }
+            $activeLeave = $otherLeaves->first(fn (Administration $other) => $other->approved_work_dates !== null
+                ? in_array($date, $other->approved_work_dates, true)
+                : $other->start_date <= $date && $other->end_date >= $date);
             if ($activeLeave) {
                 $attendance->update($this->attendanceLeaveAttributes($activeLeave));
             } else {
@@ -624,25 +563,33 @@ class AdministrationController extends Controller
     public function printLeave($id)
     {
         $administration = Administration::with(['user.employee.role', 'approver'])->findOrFail($id);
-        $user = auth()->user();
-
-        if ($user->role === 'outsourcing' || (!$user->canMonitorAttendance() && $administration->user_id !== $user->id)) {
-            abort(403, 'Anda tidak berhak mencetak dokumen perizinan ini.');
-        }
+        abort_unless($this->canViewLeaveDocument($administration), 403, 'Anda tidak berhak mencetak dokumen perizinan ini.');
         abort_unless($administration->status === 'approved', 409);
+        $signatureUrl = SupervisorApproval::signatureUrl(
+            $administration->signer_signature_path,
+            'administration.signature',
+            ['id' => $administration->id],
+        );
 
-        $office = \App\Models\OfficeSetting::getActive();
-        $categories = self::getCategories();
-
-        // Generate data string untuk verifikasi QR Code
         $docNumber = 'CUTI/' . Carbon::parse($administration->created_at)->format('Y/m') . '/' . str_pad($administration->id, 4, '0', STR_PAD_LEFT);
-        return \App\Support\ReportVerification::render('administration.print', [
+
+        return response()->view('administration.print', [
             'title' => 'Surat Bukti Persetujuan Cuti - ' . ($administration->user?->name ?? 'Pegawai'),
             'administration' => $administration,
-            'office' => $office,
-            'categories' => $categories,
+            'office' => \App\Models\OfficeSetting::getActive(),
+            'categories' => self::getCategories(),
             'docNumber' => $docNumber,
-        ], 'leave', 125);
+            'signatureUrl' => $signatureUrl,
+            'signatureQr' => $signatureUrl ? ReportVerification::qrSvg($signatureUrl, 125) : null,
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    private function canViewLeaveDocument(Administration $administration): bool
+    {
+        $user = auth()->user();
+
+        return $user->role !== 'outsourcing'
+            && ($user->canMonitorAttendance() || $administration->user_id === $user->id);
     }
     // AKHIR Cetak surat keterangan izin atau cuti
 }

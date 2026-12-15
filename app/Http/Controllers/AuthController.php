@@ -44,8 +44,8 @@ class AuthController extends Controller
         if ($staff && Auth::validate($credentials)) {
             $code = (string) random_int(100000, 999999);
             try {
-                Mail::raw("Kode masuk SIJARIN Anda: $code. Kode berlaku 5 menit.", function ($message) use ($staff) {
-                    $message->to($staff->email)->subject('Kode masuk SIJARIN');
+                Mail::raw("Kode masuk PARAI Anda: $code. Kode berlaku 5 menit.", function ($message) use ($staff) {
+                    $message->to($staff->email)->subject('Kode masuk PARAI');
                 });
             } catch (\Throwable $exception) {
                 report($exception);

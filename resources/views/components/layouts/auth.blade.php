@@ -4,7 +4,7 @@
     <div class="auth-shell">
         <main class="login-page">
             <div class="login-brand">
-                <img class="login-brand-mark" src="{{ asset('sijarin-logo.webp') }}" alt="" width="184" height="184">
+                <x-layouts.brand-mark size="208" class="login-brand-mark" />
                 <div class="login-brand-copy">
                     <p class="login-brand-title">{{ config('app.name') }}</p>
                     <p>{{ config('app.brand_description') }}</p>

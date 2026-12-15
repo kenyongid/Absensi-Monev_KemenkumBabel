@@ -42,7 +42,7 @@ if (logoutForm) {
         asking = true;
         try {
             const { isConfirmed } = await Swal.fire({
-                title: 'Keluar dari SIJARIN?',
+                title: 'Keluar dari PARAI?',
                 text: 'Anda perlu masuk kembali untuk melanjutkan.',
                 icon: 'question',
                 showCancelButton: true,
@@ -191,29 +191,37 @@ async function playLoginTone(failed = false) {
     }
 }
 
-async function refreshPendingLeaveNotice(notifications) {
+// AWAL Pemuatan angka lonceng dan tautan antrean persetujuan
+async function refreshReviewNotices(notifications) {
     const message = notifications.querySelector('[data-notice-message]');
     const badge = notifications.querySelector('[data-notice-count]');
-    const link = notifications.querySelector('[data-notice-link]');
     const bell = notifications.querySelector('summary');
+    let counts = null;
 
     try {
         const response = await fetch(notifications.dataset.url, { headers: { Accept: 'application/json' } });
         if (!response.ok) throw new Error('Notifikasi tidak tersedia');
 
-        const { count } = await response.json();
-        badge.hidden = link.hidden = count === 0;
-        badge.textContent = count > 99 ? '99+' : count;
-        message.textContent = count > 0
-            ? `${count} pengajuan cuti atau izin menunggu persetujuan.`
-            : 'Tidak ada pengajuan yang menunggu persetujuan.';
-        bell.setAttribute('aria-label', count > 0 ? `Notifikasi, ${count} pengajuan menunggu` : 'Notifikasi');
+        counts = await response.json();
     } catch {
-        badge.hidden = link.hidden = true;
-        bell.setAttribute('aria-label', 'Notifikasi');
-        message.textContent = 'Notifikasi belum dapat dimuat.';
+        // Tampilkan pesan kegagalan dan coba lagi pada siklus pembaruan berikutnya.
     }
+
+    let total = 0;
+    for (const item of notifications.querySelectorAll('[data-notice-item]')) {
+        const count = counts?.[item.dataset.noticeItem] ?? 0;
+        item.hidden = count === 0;
+        item.querySelector('[data-notice-item-count]').textContent = count;
+        total += count;
+    }
+    badge.hidden = total === 0;
+    badge.textContent = total > 99 ? '99+' : total;
+    bell.setAttribute('aria-label', total > 0 ? `Notifikasi, ${total} pengajuan menunggu` : 'Notifikasi');
+    const status = counts ? (total > 0 ? `${total} pengajuan menunggu persetujuan.` : 'Tidak ada pengajuan yang menunggu persetujuan.')
+        : 'Notifikasi belum dapat dimuat.';
+    if (message.textContent !== status) message.textContent = status;
 }
+// AKHIR Pemuatan angka lonceng dan tautan antrean persetujuan
 
 function addMobilePagination(table, scrollArea) {
     const mobile = window.matchMedia('(max-width: 767px)');
@@ -337,7 +345,7 @@ if (notifications) {
     if (notifications.dataset.url) {
         let pendingRefresh;
         const refresh = () => {
-            pendingRefresh ??= refreshPendingLeaveNotice(notifications).finally(() => {
+            pendingRefresh ??= refreshReviewNotices(notifications).finally(() => {
                 pendingRefresh = undefined;
             });
         };
@@ -345,6 +353,12 @@ if (notifications) {
         notifications.addEventListener('toggle', () => {
             if (notifications.open) refresh();
         });
+        // Jaga angka tetap mutakhir selama pemantau aktif di halaman.
+        const refreshWhenVisible = () => {
+            if (document.visibilityState === 'visible') refresh();
+        };
+        window.setInterval(refreshWhenVisible, 60_000);
+        document.addEventListener('visibilitychange', refreshWhenVisible);
     }
 
     document.addEventListener('click', event => {

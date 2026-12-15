@@ -5,21 +5,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ $title }} | {{ config('app.name') }}</title>
-    <meta name="sijarin-report-fingerprint" content="{{ $reportFingerprint }}">
-    <link rel="icon" type="image/png" href="{{ asset('sijarin-icon.png') }}">
+    @isset($reportFingerprint)
+        <meta name="sijarin-report-fingerprint" content="{{ $reportFingerprint }}">
+    @endisset
+    <link rel="icon" type="image/png" href="{{ asset('kemenkum.png') }}">
     @vite('resources/css/app.css')
-    <style>
-        @media print {
-            .no-print { display: none !important; }
-            body { font-size: 11pt; }
-            @page { margin: 1.5cm; }
-        }
-    </style>
 </head>
-<body class="print-report bg-white text-gray-900">
+<body class="print-report formal-document bg-white">
     <x-layouts.report-header
         heading="Rekap presensi dan Monev"
-        :office="$office->office_name"
         :period="$monthName . ' · Tenaga Non-ASN / PPNPN'"
         :back-url="$yearly ? route('dashboard') : route('attendance.recap', ['month' => $month, 'year' => $year, 'user_id' => $selectedUserId, 'status' => $statusFilter])"
         :back-label="$yearly ? 'Kembali ke Dashboard' : 'Kembali ke Rekap'">
@@ -34,7 +28,7 @@
             <div class="grid grid-cols-4 max-w-md">
                 <span class="font-semibold text-gray-700">Nama Pegawai</span>
                 <span class="col-span-3">: {{ $targetUser->name }}</span>
-                <span class="font-semibold text-gray-700">Jabatan / Role</span>
+                <span class="font-semibold text-gray-700">Divisi</span>
                 <span class="col-span-3">: {{ $targetUser->employee?->role?->name ?? 'Tenaga Non-ASN' }}</span>
                 @if(auth()->user()->role !== 'outsourcing')
                     <span class="font-semibold text-gray-700">NIK / ID</span>
@@ -110,12 +104,16 @@
     </div>
 
     <x-layouts.report-footer
-        :qr-svg="$qrSvg"
-        :qr-reference="$qrReference"
-        :date="now(\App\Support\WorkCalendar::TIMEZONE)->locale('id')->translatedFormat('d F Y')"
+        :qr-svg="$qrSvg ?? null"
+        :qr-reference="$qrReference ?? null"
+        :date="($approval?->signed_at ?? now(\App\Support\WorkCalendar::TIMEZONE))->locale('id')->translatedFormat('d F Y')"
         :signer="$targetUser?->name ?? ($selectedRole ? 'Pegawai Terlampir' : 'Seluruh Pegawai Terlampir')"
         signer-role="Pegawai Non-ASN Bersangkutan"
-        approval-role="Pejabat Pembuat Komitmen / Kasubag Tata Usaha" />
+        approval-role="Supervisor"
+        :approval-name="$approval?->signer_name"
+        :signature-url="$signatureUrl ?? null"
+        :signature-qr="$signatureQr ?? null"
+        :monitoring="$approval === null" />
 </body>
 </html>
 {{-- AKHIR Dokumen cetak rekap bulanan dan tahunan --}}

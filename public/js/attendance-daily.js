@@ -1,7 +1,7 @@
 let currentStream = null;
 let userLat = null;
 let userLng = null;
-const { latitude, longitude, radius, calibrateUrl, wfa } = document.currentScript.dataset;
+const { latitude, longitude, radius, calibrateUrl } = document.currentScript.dataset;
 const officeLat = Number(latitude);
 const officeLng = Number(longitude);
 const officeRadius = Number(radius);
@@ -39,11 +39,9 @@ function refreshAttendanceLocation() {
 
                 // Calculate distance to office
                 const distance = calculateDistance(userLat, userLng, officeLat, officeLng);
-                if (wfa === 'true' || distance <= officeRadius) {
+                if (distance <= officeRadius) {
                     badge.className = "flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200";
-                    badge.textContent = wfa === 'true'
-                        ? 'Lokasi GPS terdeteksi untuk WFA'
-                        : `Dalam Area Kantor (${distance}m dari pusat kantor)`;
+                    badge.textContent = `Dalam Area Kantor (${distance}m dari pusat kantor)`;
                 } else {
                     badge.className = "flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200";
                     badge.innerHTML = `
@@ -102,6 +100,8 @@ async function initCamera(videoId, placeholderId, guideId, previewId, inputId, s
         }
 
         currentStream = stream;
+        const facing = stream.getVideoTracks()[0].getSettings().facingMode || 'user';
+        video.classList.toggle('is-selfie-preview', facing === 'user');
         video.srcObject = stream;
         video.classList.remove('hidden');
         if (placeholder) placeholder.classList.add('hidden');
@@ -132,6 +132,10 @@ function takeSnapshot(videoId, canvasId, previewId, inputId, submitBtnId, guideI
     canvas.width = Math.round(video.videoWidth * scale);
     canvas.height = Math.round(video.videoHeight * scale);
     const ctx = canvas.getContext('2d');
+    // Ikuti arah pratinjau saat menyimpan piksel foto presensi.
+    if (video.classList.contains('is-selfie-preview')) {
+        ctx.setTransform(-1, 0, 0, 1, canvas.width, 0);
+    }
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
     const dataUrl = canvas.toDataURL('image/jpeg', 0.85);

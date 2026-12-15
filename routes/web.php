@@ -4,12 +4,15 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdministrationController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendanceRecapController;
+use App\Http\Controllers\AttendanceRecapRequestController;
 use App\Http\Controllers\AttendanceReviewController;
 use App\Http\Controllers\AttendanceSettingsController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PhotoPreviewController;
+use App\Http\Controllers\ReviewNotificationController;
+use App\Http\Controllers\SupervisorSignatureController;
 use App\Http\Controllers\UserController;
 use App\Http\Middleware\LimitOutsourcingAccess;
 use App\Http\Middleware\RequireEmailOtp;
@@ -46,9 +49,17 @@ Route::get('/verifikasi-dokumen', function (Request $request) {
         'reference' => $request->string('reference'),
         'issued' => $request->string('issued'),
         'fingerprint' => $request->query('fingerprint'),
+        'signer' => $request->string('signed_by')->toString(),
     ])->header('Cache-Control', 'no-store');
 })->middleware(['signed:relative', 'throttle:30,1'])->name('report.verify');
 // AKHIR Verifikasi dokumen publik dengan tautan bertanda tangan
+
+// AWAL QR publik khusus gambar tanda tangan
+Route::middleware(['signed:relative', 'throttle:60,1'])->controller(SupervisorSignatureController::class)->group(function () {
+    Route::get('/administration/{id}/tanda-tangan', 'leave')->whereNumber('id')->name('administration.signature');
+    Route::get('/attendance/recap-requests/{id}/tanda-tangan', 'recap')->whereNumber('id')->name('attendance.recap-requests.signature');
+});
+// AKHIR QR publik khusus gambar tanda tangan
 
 // AWAL Area aplikasi dengan autentikasi, sesi, OTP, dan batas akses Outsourcing
 Route::middleware(['auth', 'auth.session', RequireEmailOtp::class, LimitOutsourcingAccess::class])->group(function () {
@@ -58,6 +69,11 @@ Route::middleware(['auth', 'auth.session', RequireEmailOtp::class, LimitOutsourc
         Route::get('/print-today', 'printToday')->name('dashboard.printToday');
     });
     // AKHIR Ringkasan kehadiran dan cetak harian
+
+    // AWAL Notifikasi antrean persetujuan
+    Route::get('/notifications/reviews', ReviewNotificationController::class)
+        ->middleware('role:admin,supervisor')->name('notifications.reviews');
+    // AKHIR Notifikasi antrean persetujuan
 
     // AWAL Pengelolaan akun dan profil
     Route::resource('admin', AdminController::class)->except('show');
@@ -96,6 +112,14 @@ Route::middleware(['auth', 'auth.session', RequireEmailOtp::class, LimitOutsourc
         // Rekap, cetak, dan tinjauan bukti presensi
         Route::get('/recap', [AttendanceRecapController::class, 'recap'])->name('recap');
         Route::get('/print', [AttendanceRecapController::class, 'printRecap'])->name('print');
+        Route::post('/recap-requests', [AttendanceRecapRequestController::class, 'store'])
+            ->middleware('role:user')->name('recap-requests.store');
+        Route::get('/recap-requests', [AttendanceRecapRequestController::class, 'index'])
+            ->middleware('role:admin,supervisor')->name('recap-requests.index');
+        Route::post('/recap-requests/{recapRequest}/review', [AttendanceRecapRequestController::class, 'review'])
+            ->middleware('role:admin,supervisor')->name('recap-requests.review');
+        Route::get('/recap-requests/{recapRequest}/print', [AttendanceRecapController::class, 'printApprovedRecap'])
+            ->middleware('role:admin,supervisor,user')->name('recap-requests.print');
         Route::patch('/{attendance}/review', [AttendanceReviewController::class, 'update'])
             ->middleware('role:admin,supervisor')
             ->name('review');

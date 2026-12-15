@@ -6,16 +6,15 @@
                 <i class="fa-solid fa-bars" aria-hidden="true"></i>
             </button>
             <div class="app-brand">
-                <img src="{{ asset('sijarin-logo.webp') }}" alt="" width="34" height="34">
-                <div class="app-brand-text">
-                    <strong>{{ config('app.name') }}</strong>
-                </div>
+                <x-layouts.brand-mark size="48" />
+                <strong class="app-brand-name">{{ config('app.name') }}</strong>
+                <strong class="app-brand-short">PARAI</strong>
             </div>
         </div>
 
         @php
             $user = auth()->user();
-            $canReviewLeaves = in_array($user->role, ['admin', 'supervisor'], true);
+            $canReview = in_array($user->role, ['admin', 'supervisor'], true);
             $profilePhoto = $user->employee?->photo
                 ? route('photo.preview', ['path' => $user->employee->photo])
                 : asset('blank_profile.png');
@@ -31,22 +30,31 @@
                 @endif
             </div>
 
+            {{-- AWAL Lonceng antrean izin/cuti dan cetak rekap --}}
             <details class="app-notifications" data-notifications
-                @if($canReviewLeaves) data-url="{{ route('administration.pendingCount') }}" @endif>
+                @if($canReview) data-url="{{ route('notifications.reviews') }}" @endif>
                 <summary class="header-icon" aria-label="Notifikasi">
                     <i class="fa-regular fa-bell" aria-hidden="true"></i>
                     <span class="notice-count" data-notice-count aria-hidden="true" hidden></span>
                 </summary>
                 <div class="notice-panel">
                     <h2>Notifikasi</h2>
-                    <p data-notice-message role="status">{{ $canReviewLeaves ? 'Memuat notifikasi…' : 'Belum ada notifikasi.' }}</p>
-                    @if($canReviewLeaves)
-                        <a class="app-action" data-notice-link href="{{ route('administration.index', ['status' => 'pending']) }}" hidden>
-                            Tinjau pengajuan
+                    <p data-notice-message role="status">{{ $canReview ? 'Memuat notifikasi…' : 'Belum ada notifikasi.' }}</p>
+                    @if($canReview)
+                        <a class="app-action app-action-secondary notice-link" data-notice-item="leave_count"
+                            href="{{ route('administration.index', ['status' => 'pending']) }}" hidden>
+                            <span>Izin dan cuti</span>
+                            <strong data-notice-item-count></strong>
+                        </a>
+                        <a class="app-action app-action-secondary notice-link" data-notice-item="recap_count"
+                            href="{{ route('attendance.recap-requests.index') }}" hidden>
+                            <span>Pengajuan cetak rekap</span>
+                            <strong data-notice-item-count></strong>
                         </a>
                     @endif
                 </div>
             </details>
+            {{-- AKHIR Lonceng antrean izin/cuti dan cetak rekap --}}
 
             @if($user->role !== 'outsourcing')
                 <a class="header-avatar" href="{{ route('users.profile') }}" aria-label="Edit profil">
@@ -54,14 +62,14 @@
                 </a>
             @endif
 
-            {{-- AWAL Form keluar dari SIJARIN --}}
+            {{-- AWAL Form keluar dari PARAI --}}
             <form method="POST" action="{{ route('logout') }}" id="logout-form">
                 @csrf
                 <button type="submit" class="header-icon" aria-label="Keluar" title="Keluar">
                     <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i>
                 </button>
             </form>
-            {{-- AKHIR Form keluar dari SIJARIN --}}
+            {{-- AKHIR Form keluar dari PARAI --}}
         </div>
     </div>
 </header>

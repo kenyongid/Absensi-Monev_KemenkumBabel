@@ -3,7 +3,7 @@
         <div>
             <h2 id="kalender-title" class="text-lg font-bold text-gray-800">Kalender Absensi</h2>
             @if($user->canSubmitAttendance())
-                <p class="text-sm text-gray-600">Presensi hanya dapat dikirim pada hari berjalan, pukul 00.00–23.59 WIB, sesuai jam pulang atau jadwal shift.</p>
+                <p class="text-sm text-gray-600">Gunakan tanggal berjalan untuk presensi. Absen pulang Shift 2 tercatat pada tanggal mulai shift.</p>
             @endif
         </div>
         <nav aria-label="Bulan kalender absensi" class="flex items-center gap-3 text-sm">
@@ -15,7 +15,15 @@
     </div>
 
     @if($securityShifts)
-        <p class="mb-3 text-sm text-gray-600">Satpam mengikuti jadwal shift, termasuk shift malam yang melewati tengah malam.</p>
+        <p class="mb-3 text-sm text-gray-600">
+            @foreach($securityShifts as $shift)
+                {{ $shift['label'] }} {{ $shift['start'] }}–{{ $shift['end'] }} WIB{{ !$loop->last ? ' · ' : '' }}
+            @endforeach
+        </p>
+    @else
+        <p class="mb-3 text-sm text-gray-600">
+            Senin–Kamis {{ $checkInStartTime }}–{{ substr($office->check_out_start, 0, 5) }} WIB · Jumat {{ $checkInStartTime }}–{{ \App\Support\WorkCalendar::FRIDAY_CHECKOUT_TIME }} WIB.
+        </p>
     @endif
 
     <ul class="mb-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-slate-800" aria-label="Keterangan warna kalender">
@@ -57,14 +65,16 @@
                                     };
                                     $label = match ($daySchedule) {
                                         'nasional' => $holidays->get($date),
-                                        'libur' => 'Libur kerja',
-                                        'wfa' => $securityShifts ? 'Shift Satpam' : 'WFA',
+                                        'libur' => $securityShifts ? 'Shift Satpam' : 'Libur kerja',
                                         default => $securityShifts ? 'Shift Satpam' : 'Masuk kantor',
                                     };
                                 @endphp
                                 <td class="border align-top p-2 {{ $dayColor }}">
                                     <time datetime="{{ $date }}" @class(['font-semibold', 'rounded-full bg-slate-900 px-1.5 text-white' => $date === $todayDate]) @if($date === $todayDate) aria-current="date" @endif>{{ $day->day }}</time>
                                     <div class="{{ $dayOff ? 'text-rose-800' : 'text-gray-700' }}">{{ $label }}</div>
+                                    @if($daySchedule === 'nasional' && $securityShifts)
+                                        <p class="text-xs text-gray-600">Shift Satpam tetap berlaku</p>
+                                    @endif
                                     @foreach($events as $event)
                                         <p class="mt-1 rounded bg-amber-100 px-1 break-words text-xs font-semibold text-amber-950">{{ $event->name }}</p>
                                     @endforeach
@@ -76,7 +86,7 @@
                                         @if($record->check_out_time)
                                             <p class="text-emerald-700">Pulang {{ substr($record->check_out_time, 0, 5) }}</p>
                                         @endif
-                                    @elseif(!$dayOff && in_array($record?->status, ['izin', 'sakit', 'alpha'], true))
+                                    @elseif((!$dayOff || $securityShifts) && in_array($record?->status, ['izin', 'sakit', 'alpha'], true))
                                         <p class="text-gray-600">{{ $record->status === 'alpha' ? 'Tidak Masuk' : ucfirst($record->status) }}</p>
                                     @endif
                                     @if($date === $todayDate && !$attendanceClosed && $user->canSubmitAttendance())

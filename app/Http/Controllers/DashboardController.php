@@ -204,7 +204,6 @@ class DashboardController extends Controller
         $today = $date->toDateString();
         $holidays = WorkCalendar::holidays($date, $date);
         $isDayOff = WorkCalendar::isDayOff(WorkCalendar::schedule($date, $holidays));
-        $office = OfficeSetting::getActive();
         $employees = Employee::nonAsn()->with(['user', 'role'])->get();
 
         $attendancesToday = Attendance::with(['user.employee.role'])
@@ -266,7 +265,6 @@ class DashboardController extends Controller
         return \App\Support\ReportVerification::render('attendance.print_today', [
             'title' => 'Laporan Harian Aktivitas Pegawai Non-ASN',
             'todayFormatted' => $todayText,
-            'office' => $office,
             'recap' => $recap,
         ], 'daily', 120);
     }

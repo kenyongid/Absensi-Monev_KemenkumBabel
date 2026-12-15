@@ -5,10 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\Attendance;
 use App\Models\Employee;
 use App\Models\MonevActivity;
-use App\Models\OfficeSetting;
+use App\Models\RecapRequest;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\OutsourcingHistory;
+use App\Support\ReportVerification;
+use App\Support\SupervisorApproval;
 use App\Support\WorkCalendar;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -67,6 +69,9 @@ class AttendanceRecapController extends Controller
         $totalSakit = (clone $statsQuery)->where('status', 'sakit')->count();
 
         $employees = $period['canManageAll'] ? User::nonAsn()->visibleTo($viewer, $period['startDate'], $period['endDate'])->with('employee.role')->orderBy('name')->get() : collect();
+        $recapRequest = $viewer->canSubmitAttendance()
+            ? RecapRequest::where(['user_id' => $viewer->id, 'year' => $period['year'], 'month' => $period['month']])->first()
+            : null;
 
         return view('attendance.recap', [
             ...$period,
@@ -74,6 +79,8 @@ class AttendanceRecapController extends Controller
             'active' => 'attendance_recap',
             'rows' => $rows,
             'employees' => $employees,
+            'recapRequest' => $recapRequest,
+            'canPrintApprovedRecap' => $recapRequest?->matchesCurrentRecap($viewer) ?? false,
             'stats' => [
                 'total' => $totalRecords,
                 'hadir' => $totalHadir,
@@ -88,15 +95,36 @@ class AttendanceRecapController extends Controller
     // AKHIR Rekap di layar
 
     // AWAL Cetak rekap bulanan atau tahunan
-    // Pertahankan cakupan akses dan sertakan sidik dokumen.
+    // Cetak pemantauan memakai verifikasi terbit. Cetak resmi memakai QR gambar penanda tangan.
     /**
      * Cetak Rekapan Absensi (Print View)
      */
     public function printRecap(Request $request)
     {
+        abort_unless($request->user()->canMonitorAttendance(), 403, 'Ajukan persetujuan Supervisor untuk mencetak rekap pegawai.');
+
+        return $this->renderRecap($request);
+    }
+
+    public function printApprovedRecap(Request $request, RecapRequest $recapRequest)
+    {
+        $actor = $request->user();
+        abort_unless(in_array($actor->role, ['admin', 'supervisor'], true) || $actor->id === $recapRequest->user_id, 403);
+
+        return DB::transaction(function () use ($request, $recapRequest) {
+            $employee = User::nonAsn()->lockForUpdate()->findOrFail($recapRequest->user_id);
+            $approval = RecapRequest::lockForUpdate()->findOrFail($recapRequest->id);
+            abort_unless($approval->matchesCurrentRecap($employee), 409, 'Rekap belum disetujui atau isinya sudah berubah. Buka halaman Rekap untuk mengajukan persetujuan.');
+
+            return $this->renderRecap($request, $approval);
+        });
+    }
+
+    private function renderRecap(Request $request, ?RecapRequest $approval = null)
+    {
         $viewer = $request->user();
-        $period = $this->recapPeriod($request, allowYearly: true);
-        $roleId = $period['canManageAll']
+        $period = $this->recapPeriod($request, allowYearly: true, approval: $approval);
+        $roleId = $approval === null && $period['canManageAll']
             ? $request->validate(['role_id' => 'nullable|integer|exists:roles,id'])['role_id'] ?? null
             : null;
         $selectedRole = $roleId ? Role::find($roleId) : null;
@@ -128,16 +156,29 @@ class AttendanceRecapController extends Controller
             $day->user_id,
         ])->values();
         $rows = $this->recapRows($days, $attendances, $activities);
-        $office = OfficeSetting::getActive();
 
-        return \App\Support\ReportVerification::render('attendance.print', [
+        $document = [
             ...$period,
             'title' => $period['yearly'] ? 'Cetak Rekap Tahunan Kehadiran & Monev' : 'Cetak Rekap Bulanan Kehadiran & Monev',
             'rows' => $rows,
-            'office' => $office,
             'targetUser' => $targetUser,
             'selectedRole' => $selectedRole,
-        ], 'recap', 120);
+            'approval' => $approval,
+        ];
+        if (!$approval) {
+            return ReportVerification::render('attendance.print', $document, 'recap', 120);
+        }
+
+        $signatureUrl = SupervisorApproval::signatureUrl($approval->signer_signature_path, 'attendance.recap-requests.signature', [
+            'id' => $approval->id,
+            'version' => $approval->signatureVersion(),
+        ]);
+
+        return response()->view('attendance.print', [
+            ...$document,
+            'signatureUrl' => $signatureUrl,
+            'signatureQr' => $signatureUrl ? ReportVerification::qrSvg($signatureUrl, 125) : null,
+        ])->header('Cache-Control', 'private, no-store');
     }
     // AKHIR Cetak rekap bulanan atau tahunan
 
@@ -171,9 +212,9 @@ class AttendanceRecapController extends Controller
         });
     }
 
-    private function recapPeriod(Request $request, bool $allowYearly = false): array
+    private function recapPeriod(Request $request, bool $allowYearly = false, ?RecapRequest $approval = null): array
     {
-        $validated = $request->validate([
+        $validated = $approval?->only(['year', 'month', 'user_id']) ?? $request->validate([
             'month' => ['nullable', Rule::in($allowYearly ? [...range(1, 12), 'all'] : range(1, 12))],
             'year' => 'nullable|integer|between:1900,9998',
             'user_id' => 'nullable|integer|min:1',

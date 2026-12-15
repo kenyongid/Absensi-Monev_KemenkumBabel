@@ -19,6 +19,7 @@ class Administration extends Model
         'user_id',
         'leave_category',
         'lama_hari_cuti',
+        'approved_work_dates',
         'start_date',
         'end_date',
         'description',
@@ -28,7 +29,15 @@ class Administration extends Model
         'approver_id',
         'approver_note',
         'attachment',
+        'signer_id',
+        'signer_name',
+        'signer_signature_path',
+        'signed_at',
     ];
+
+    protected $hidden = ['signer_signature_path'];
+
+    protected $casts = ['approved_work_dates' => 'array'];
 
     public function approver()
     {

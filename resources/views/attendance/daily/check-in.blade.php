@@ -29,8 +29,8 @@
             <div class="space-y-1 text-sm">
                 <div class="text-xs text-gray-500">Waktu Masuk:</div>
                 <div class="text-xl font-bold text-gray-800">{{ Carbon\Carbon::parse($attendance->check_in_time)->format('H:i:s') }} WIB</div>
-                @if(isset($securityShifts[$attendance->shift]))
-                    <div class="text-xs text-gray-500">Shift {{ $securityShifts[$attendance->shift]['label'] }}</div>
+                @if($checkInShift)
+                    <div class="text-xs text-gray-500">{{ $checkInShift['label'] }} · {{ $attendance->date->format('d/m/Y') }}</div>
                 @endif
                 <div class="text-xs text-gray-500">
                     Jarak ke Kantor: <span class="font-medium text-gray-700">{{ $attendance->check_in_distance ?? 0 }} meter</span>
@@ -43,6 +43,8 @@
         </div>
     @elseif(!$canCheckIn)
         <p class="rounded-lg bg-blue-50 p-3 text-sm text-blue-900">Absen masuk dibuka pukul {{ $checkInStartTime }} WIB. Muat ulang halaman setelah jam buka.</p>
+    @elseif($checkInClosed)
+        <p class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Absen masuk sudah ditutup pukul {{ $checkInClosingTime }} WIB.</p>
     @else
         {{-- Form Absen Masuk Kamera --}}
         <div class="space-y-4">
@@ -50,9 +52,9 @@
 
             {{-- Camera Area --}}
             <div class="relative bg-gray-900 rounded-xl overflow-hidden aspect-video flex items-center justify-center border-2 border-gray-300">
-                <video id="videoCheckIn" class="attendance-camera-video w-full h-full object-cover hidden" autoplay playsinline muted></video>
+                <video id="videoCheckIn" class="attendance-camera-frame w-full h-full object-cover hidden" autoplay playsinline muted></video>
                 <canvas id="canvasCheckIn" class="hidden"></canvas>
-                <img id="previewCheckIn" class="hidden w-full h-full object-cover" />
+                <img id="previewCheckIn" class="attendance-camera-frame hidden w-full h-full object-cover" alt="Pratinjau foto absen masuk" />
 
                 {{-- Initial Placeholder --}}
                 <div id="placeholderCheckIn" class="text-center p-4">

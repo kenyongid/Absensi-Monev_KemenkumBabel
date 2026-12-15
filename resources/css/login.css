@@ -28,9 +28,9 @@
     font-size: .875rem;
 }
 .login-brand-mark {
-    width: clamp(7rem, 17vw, 15rem);
+    width: clamp(8rem, 18vw, 13rem);
     height: auto;
-    filter: drop-shadow(0 -1px 0 #dbe8ff) drop-shadow(0 4px 0 #547196) drop-shadow(0 9px 8px #06142a);
+    filter: drop-shadow(0 8px 14px #06142a55);
 }
 .login-brand .login-brand-title { margin-bottom: .45rem; color: white; font-size: clamp(1.2rem, 3.3vw, 2.05rem); font-weight: 800; line-height: 1.1; overflow-wrap: anywhere; }
 .login-panel { background: #fff; color: #152e51; }
@@ -75,7 +75,7 @@
         background: linear-gradient(180deg, #10294f 10.5rem, #f7faff 10.5rem);
     }
     .login-brand { flex-direction: row; text-align: start; min-height: 8.5rem; padding: .4rem; }
-    .login-brand-mark { width: 4rem; flex: none; }
+    .login-brand-mark { width: clamp(5rem, 22vw, 6rem); flex: none; }
     .login-actions > * { flex: 1 1 9rem; }
 }
 

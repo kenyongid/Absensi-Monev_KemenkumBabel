@@ -9,6 +9,19 @@ use Illuminate\Support\Facades\DB;
 class WorkCalendar
 {
     public const TIMEZONE = 'Asia/Jakarta';
+    public const FRIDAY_CHECKOUT_TIME = '10:30';
+    public const REGULAR_MONEV_END = '16:00';
+    public const FRIDAY_MONEV_END = '10:00';
+
+    public static function checkoutTime(Carbon $date, string $regularTime): string
+    {
+        return $date->isFriday() ? self::FRIDAY_CHECKOUT_TIME : $regularTime;
+    }
+
+    public static function monevEndTime(Carbon $date): string
+    {
+        return $date->isFriday() ? self::FRIDAY_MONEV_END : self::REGULAR_MONEV_END;
+    }
 
     public static function holidays(Carbon $start, Carbon $end): Collection
     {
@@ -50,7 +63,6 @@ class WorkCalendar
         return match (true) {
             $holidays->has($date->toDateString()) => 'nasional',
             $date->isWeekend() => 'libur',
-            $date->isFriday() => 'wfa',
             default => 'kantor',
         };
     }

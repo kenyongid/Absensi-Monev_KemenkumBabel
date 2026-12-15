@@ -20,7 +20,6 @@ use Illuminate\Validation\ValidationException;
 
 class AttendanceController extends Controller
 {
-    private const MONEV_CLOSING_TIME = '15:30';
     private const MIN_CHECKOUT_ACTIVITIES = 5;
 
     public function __construct()
@@ -55,11 +54,12 @@ class AttendanceController extends Controller
         $checkoutAttendance = $this->attendanceForCheckout($user, $now, $attendance, $isSecurity);
         $monevDate = $checkoutAttendance?->date->toDateString() ?? $today;
         $hasCheckedIn = (bool) $checkoutAttendance?->check_in_time;
-        if (!$attendance?->check_in_time && $now->format('H:i') < SecurityShift::SCHEDULE['malam']['end']) {
+        $checkOutOpensAt = $this->checkOutOpensAt($checkoutAttendance, $now, $office);
+        if (!$attendance?->check_in_time && $checkoutAttendance?->check_in_time && $now->lt($checkOutOpensAt)) {
             $attendance = $checkoutAttendance;
         }
-        $checkOutOpensAt = $this->checkOutOpensAt($checkoutAttendance, $now, $office);
         $checkInOpensAt = $this->checkInOpensAt($now, $office);
+        $checkInClosesAt = $this->checkOutOpensAt(null, $now, $office);
 
         // Ambil semua entri kegiatan monev hari ini
         if ($user->canMonitorAttendance()) {
@@ -76,7 +76,7 @@ class AttendanceController extends Controller
 
         $activityCount = $todayActivities->count();
         $monevClosesAt = $this->monevClosesAt($checkoutAttendance, $now);
-        $isBeforeClosingTime = !$checkoutAttendance?->check_out_time && $now->copy()->startOfMinute()->lte($monevClosesAt);
+        $isBeforeClosingTime = !$checkoutAttendance?->check_out_time && $now->copy()->startOfSecond()->lte($monevClosesAt);
         $canSubmitMonev = $user->canSubmitAttendance() && $hasCheckedIn && $isBeforeClosingTime
             && !in_array($checkoutAttendance?->status, ['izin', 'sakit'], true) && $activityCount < 10;
 
@@ -99,7 +99,6 @@ class AttendanceController extends Controller
             'attendance' => $attendance,
             'office' => $office,
             'todayDate' => $today,
-            'schedule' => $schedule,
             'attendanceClosed' => !$isSecurity && WorkCalendar::isDayOff($schedule),
             'calendarStart' => $calendarStart,
             'calendarEnd' => $calendarEnd,
@@ -117,9 +116,13 @@ class AttendanceController extends Controller
             'hasCheckedIn' => $hasCheckedIn,
             'canSubmitMonev' => $canSubmitMonev,
             'securityShifts' => $isSecurity ? SecurityShift::SCHEDULE : [],
+            'checkInShift' => SecurityShift::details($attendance?->shift),
+            'checkOutShift' => SecurityShift::details($checkoutAttendance?->shift),
             'checkoutAttendance' => $checkoutAttendance,
             'canCheckIn' => $isSecurity || $now->gte($checkInOpensAt),
+            'checkInClosed' => !$isSecurity && $now->gte($checkInClosesAt),
             'checkInStartTime' => $checkInOpensAt->format('H:i'),
+            'checkInClosingTime' => $checkInClosesAt->format('H:i'),
             'canCheckOut' => $now->gte($checkOutOpensAt),
             'checkOutStartTime' => $checkOutOpensAt->format('H:i'),
             'monevDate' => $monevDate,
@@ -141,7 +144,7 @@ class AttendanceController extends Controller
         $user = auth()->user();
         $isSecurity = $this->isSecurity($user);
         $now = Carbon::now(WorkCalendar::TIMEZONE);
-        $isWfa = $this->validateAttendanceDay($request, $now, $isSecurity);
+        $this->validateAttendanceDay($request, $now, $isSecurity);
         $request->validate([
             'latitude' => 'required|numeric|between:-90,90',
             'longitude' => 'required|numeric|between:-180,180',
@@ -175,6 +178,12 @@ class AttendanceController extends Controller
                 'check_in_start' => 'Absen masuk dibuka mulai pukul ' . $checkInOpensAt->format('H:i') . ' WIB.',
             ]);
         }
+        $checkInClosesAt = $this->checkOutOpensAt(null, $now, $office);
+        if (!$isSecurity && $now->gte($checkInClosesAt)) {
+            throw ValidationException::withMessages([
+                'check_in_start' => 'Absen masuk sudah ditutup pukul ' . $checkInClosesAt->format('H:i') . ' WIB.',
+            ]);
+        }
 
         // Cek apakah sudah absen masuk hari ini
         $existing = Attendance::where('user_id', $user->id)->whereDate('date', $today)->first();
@@ -198,7 +207,7 @@ class AttendanceController extends Controller
         );
 
         // Validasi radius kantor
-        if (!$isWfa && $distance > $office->radius_meters) {
+        if ($distance > $office->radius_meters) {
             $msg = "Absen Ditolak! Anda berada di luar radius kantor ({$distance} meter dari kantor). Batas toleransi maksimal adalah {$office->radius_meters} meter. Absensi hanya diterima di lokasi kantor.";
             if ($request->wantsJson()) {
                 return response()->json(['success' => false, 'message' => $msg], 422);
@@ -213,7 +222,7 @@ class AttendanceController extends Controller
         $onTimeUntil = $now->copy()->setTimeFromTimeString($office->check_in_end);
         $isLate = $shiftStart
             ? SecurityShift::isLate($shiftStart, $now)
-            : $now->gt($onTimeUntil);
+            : $now->copy()->startOfSecond()->gt($onTimeUntil);
         $checkInStatus = $isLate ? 'terlambat' : 'tepat_waktu';
         $status = $isLate ? 'terlambat' : 'hadir';
 
@@ -233,7 +242,8 @@ class AttendanceController extends Controller
         try {
             DB::transaction(function () use ($user, $today, $checkInData) {
                 User::whereKey($user->id)->lockForUpdate()->firstOrFail();
-                $attendance = Attendance::firstOrNew(['user_id' => $user->id, 'date' => $today]);
+                $attendance = Attendance::where('user_id', $user->id)->whereDate('date', $today)->first()
+                    ?? new Attendance(['user_id' => $user->id, 'date' => $today]);
                 if ($attendance->check_in_time) {
                     throw ValidationException::withMessages(['attendance_id' => 'Anda sudah melakukan absen masuk untuk tanggal ini.']);
                 }
@@ -268,7 +278,7 @@ class AttendanceController extends Controller
         $now = Carbon::now('Asia/Jakarta');
         $user = auth()->user();
         $isSecurity = $this->isSecurity($user);
-        $isWfa = $this->validateAttendanceDay($request, $now, $isSecurity);
+        $this->validateAttendanceDay($request, $now, $isSecurity);
         $attendance = Attendance::where('user_id', $user->id)->whereDate('date', $now->toDateString())->first();
         $attendance = $this->attendanceForCheckout($user, $now, $attendance, $isSecurity);
         $submittedAttendance = $request->validate(['attendance_id' => 'sometimes|required|integer']);
@@ -339,7 +349,7 @@ class AttendanceController extends Controller
             (float) $office->longitude
         );
 
-        if (!$isWfa && $distance > $office->radius_meters) {
+        if ($distance > $office->radius_meters) {
             $msg = "Absen Pulang Ditolak! Anda berada di luar radius kantor ({$distance} meter dari kantor). Batas toleransi adalah {$office->radius_meters} meter. Absen pulang hanya diterima di lokasi kantor.";
             if ($request->wantsJson()) {
                 return response()->json(['success' => false, 'message' => $msg], 422);
@@ -356,7 +366,7 @@ class AttendanceController extends Controller
                 User::whereKey($user->id)->lockForUpdate()->firstOrFail();
                 $date = $attendance->date->toDateString();
                 $this->ensureNoApprovedLeave($user->id, $date);
-                $activityCount = MonevActivity::where('user_id', $user->id)->where('date', $date)->count();
+                $activityCount = MonevActivity::where('user_id', $user->id)->whereDate('date', $date)->count();
                 if ($activityCount < self::MIN_CHECKOUT_ACTIVITIES) {
                     throw ValidationException::withMessages(['attendance_id' => 'Jumlah kegiatan Monev belum memenuhi syarat absen pulang.']);
                 }
@@ -389,7 +399,7 @@ class AttendanceController extends Controller
 
     // AWAL Aturan kalender, jam, shift, dan Monev
     // Batas tepat waktu menentukan keterlambatan. Shift malam dapat melewati tengah malam.
-    private function validateAttendanceDay(Request $request, Carbon $now, bool $isSecurity): bool
+    private function validateAttendanceDay(Request $request, Carbon $now, bool $isSecurity): void
     {
         $request->validate(['attendance_date' => ['required', Rule::in([$now->toDateString()])]], [
             'attendance_date.required' => 'Muat ulang halaman untuk membuka jadwal absensi hari ini.',
@@ -397,15 +407,13 @@ class AttendanceController extends Controller
         ]);
 
         if ($isSecurity) {
-            return false;
+            return;
         }
 
         $holidays = WorkCalendar::holidays($now, $now);
         if (!WorkCalendar::worksOn($now, $holidays, $isSecurity)) {
             throw ValidationException::withMessages(['attendance_date' => 'Hari ini libur kerja. Absensi tidak dibuka.']);
         }
-
-        return WorkCalendar::schedule($now, $holidays) === 'wfa';
     }
 
     private function isSecurity(User $user): bool
@@ -417,7 +425,7 @@ class AttendanceController extends Controller
     {
         if (\App\Models\Administration::where('user_id', $userId)->where('status', 'approved')
             ->where('start_date', '<=', $date)->where('end_date', '>=', $date)->exists()) {
-            throw ValidationException::withMessages(['attendance_id' => 'Tanggal ini sudah tercakup izin atau cuti yang disetujui. Hubungi Kabag untuk koreksi.']);
+            throw ValidationException::withMessages(['attendance_id' => 'Tanggal ini sudah tercakup izin atau cuti yang disetujui. Hubungi Supervisor untuk koreksi.']);
         }
     }
 
@@ -428,16 +436,22 @@ class AttendanceController extends Controller
         }
 
         $previousDate = $now->copy()->subDay()->startOfDay();
-        if ($attendance || $now->gt(SecurityShift::endsAt('malam', $previousDate)->addHour())) {
+        if ($attendance?->check_in_time || $now->gt(SecurityShift::endsAt('malam_12', $previousDate)->addMinutes(SecurityShift::NIGHT_CHECKOUT_GRACE_MINUTES))) {
             return $attendance;
         }
 
-        return Attendance::where('user_id', $user->id)
+        $previous = Attendance::where('user_id', $user->id)
             ->whereDate('date', $previousDate->toDateString())
-            ->where('shift', 'malam')
+            ->whereIn('shift', SecurityShift::overnightCodes())
             ->whereNotNull('check_in_time')
             ->whereNull('check_out_time')
             ->first();
+
+        if ($previous && $now->lte(SecurityShift::endsAt($previous->shift, $previousDate)->addMinutes(SecurityShift::NIGHT_CHECKOUT_GRACE_MINUTES))) {
+            return $previous;
+        }
+
+        return $attendance;
     }
 
     private function checkInOpensAt(Carbon $now, OfficeSetting $office): Carbon
@@ -448,8 +462,8 @@ class AttendanceController extends Controller
     private function checkOutOpensAt(?Attendance $attendance, Carbon $now, OfficeSetting $office): Carbon
     {
         $shift = $attendance?->shift;
-        if (!isset(SecurityShift::SCHEDULE[$shift])) {
-            return $now->copy()->setTimeFromTimeString($office->check_out_start);
+        if (!SecurityShift::details($shift)) {
+            return $now->copy()->setTimeFromTimeString(WorkCalendar::checkoutTime($now, $office->check_out_start));
         }
 
         $date = Carbon::parse($attendance->date->toDateString(), $now->timezone);
@@ -458,20 +472,22 @@ class AttendanceController extends Controller
 
     private function monevClosesAt(?Attendance $attendance, Carbon $now): Carbon
     {
-        if (isset(SecurityShift::SCHEDULE[$attendance?->shift])) {
+        if (SecurityShift::details($attendance?->shift)) {
             $date = Carbon::parse($attendance->date->toDateString(), $now->timezone);
             $end = SecurityShift::endsAt($attendance->shift, $date);
-            return $attendance->shift === 'malam' ? $end->addHour() : $end;
+            return in_array($attendance->shift, SecurityShift::overnightCodes(), true)
+                ? $end->addMinutes(SecurityShift::NIGHT_CHECKOUT_GRACE_MINUTES)
+                : $end;
         }
 
         $date = $attendance ? Carbon::parse($attendance->date->toDateString(), $now->timezone) : $now->copy();
-        return $date->setTimeFromTimeString(self::MONEV_CLOSING_TIME);
+        return $date->setTimeFromTimeString(WorkCalendar::monevEndTime($date));
     }
 
     private function ensureMonevIsOpen(?Attendance $attendance, Carbon $now): void
     {
         if (!$attendance?->check_in_time || $attendance->check_out_time
-            || $now->copy()->startOfMinute()->gt($this->monevClosesAt($attendance, $now))) {
+            || $now->copy()->startOfSecond()->gt($this->monevClosesAt($attendance, $now))) {
             throw ValidationException::withMessages(['attendance_id' => 'Monev hanya dapat diubah selama jam pengisian dan sebelum absen pulang.']);
         }
         $this->ensureNoApprovedLeave($attendance->user_id, $attendance->date->toDateString());
