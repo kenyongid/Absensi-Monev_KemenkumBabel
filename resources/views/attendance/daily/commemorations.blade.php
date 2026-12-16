@@ -1,6 +1,6 @@
 @if($announcedCommemorations->isNotEmpty() || $user->role === 'admin')
-    <section class="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 md:p-6" aria-labelledby="commemorations-title" @if($user->role !== 'admin') data-calendar-pins @endif>
-        <h2 id="commemorations-title" class="text-lg font-bold text-amber-950">Peringatan bulan ini</h2>
+    <section class="mb-6 rounded-xl border border-yellow-300 bg-yellow-50 p-4 md:p-6" aria-labelledby="commemorations-title" @if($user->role !== 'admin') data-calendar-pins @endif>
+        <h2 id="commemorations-title" class="text-lg font-bold text-yellow-950">Peringatan bulan ini</h2>
         @if($announcedCommemorations->isNotEmpty())
             <div class="calendar-notes overflow-x-auto">
                 <table @class(['calendar-notes-table', 'calendar-notes-with-actions' => $user->role === 'admin']) aria-labelledby="commemorations-title">
@@ -14,7 +14,7 @@
                         @foreach($events as $event)
                             <tr data-calendar-pin-date="{{ $date }}">
                                 <td class="calendar-note-date">
-                                    <time datetime="{{ $date }}" class="font-semibold text-amber-950">{{ \Carbon\Carbon::parse($date)->locale('id')->translatedFormat('d M') }}</time>
+                                    <time datetime="{{ $date }}" class="font-semibold text-yellow-950">{{ \Carbon\Carbon::parse($date)->locale('id')->translatedFormat('d M') }}</time>
                                 </td>
                                 <td class="text-slate-800">{{ $event->name }}</td>
                                 @if($user->role === 'admin')
@@ -44,8 +44,8 @@
 
         @if($user->role === 'admin')
             @php($editingCommemoration = $commemorations->collapse()->firstWhere('id', request()->integer('edit_commemoration')))
-            <details id="atur-hari-peringatan" class="mt-4 scroll-mt-24 rounded-xl border border-amber-200 bg-white" @if($editingCommemoration || session('commemoration_message') || $errors->commemoration->any()) open @endif>
-                <summary class="cursor-pointer rounded-xl bg-amber-50 px-4 py-3 font-semibold text-amber-950">Atur hari peringatan</summary>
+            <details id="atur-hari-peringatan" class="mt-4 scroll-mt-24 rounded-xl border border-yellow-300 bg-white" @if($editingCommemoration || session('commemoration_message') || $errors->commemoration->any()) open @endif>
+                <summary class="cursor-pointer rounded-xl bg-yellow-50 px-4 py-3 font-semibold text-yellow-950">Atur hari peringatan</summary>
                 <div class="p-4">
                     @if(session('commemoration_message'))
                         <p role="status" class="mb-3 text-sm text-emerald-800">{{ session('commemoration_message') }}</p>

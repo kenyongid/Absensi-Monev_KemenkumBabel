@@ -262,6 +262,38 @@ class AttendanceScheduleTest extends TestCase
             ->assertSee('Atur libur')->assertSee('Atur hari peringatan');
     }
 
+    public function test_employee_calendar_colors_attendance_and_keeps_overlapping_events_visible(): void
+    {
+        $this->at('2026-12-08 08:00:00');
+        $employee = $this->account('user', 'Driver');
+        Attendance::create([
+            'user_id' => $employee->id, 'date' => '2026-12-09', 'check_in_time' => '08:00:00', 'status' => 'terlambat',
+        ]);
+        $this->createLeave($employee, '2026-12-10')->update(['status' => 'approved']);
+        DB::table('attendance_commemorations')->insert([
+            ['date' => '2026-12-12', 'name' => 'Peringatan saat libur'],
+            ['date' => '2026-12-17', 'name' => 'Peringatan mendatang'],
+        ]);
+
+        $this->at('2026-12-16 09:00:00');
+        $response = $this->actingAs($employee)->get(route('attendance.index'))->assertOk()
+            ->assertSee(config('app.brand_description'))
+            ->assertSee('data-calendar-tone="commemoration">Peringatan saat libur', false);
+        foreach (['2026-12-09' => 'present', '2026-12-10' => 'leave', '2026-12-11' => 'absent',
+            '2026-12-12' => 'holiday', '2026-12-17' => 'commemoration'] as $date => $tone) {
+            $this->assertMatchesRegularExpression('/<td class="calendar-day[^>]*data-calendar-tone="' . $tone
+                . '"[^>]*>\s*<time datetime="' . $date . '"/', $response->getContent());
+        }
+        foreach (['2026-12-07', '2026-12-16', '2026-12-18'] as $date) {
+            $this->assertMatchesRegularExpression('/<td class="calendar-day border align-top p-2"\s*>\s*<time datetime="'
+                . $date . '"/', $response->getContent());
+        }
+
+        $this->at('2026-12-16 16:30:00');
+        $closedDay = $this->get(route('attendance.index'))->assertOk();
+        $this->assertMatchesRegularExpression('/data-calendar-tone="absent"[^>]*>\s*<time datetime="2026-12-16"/', $closedDay->getContent());
+    }
+
     public function test_monitors_see_friday_hours_and_cannot_submit_presensi(): void
     {
         $this->at('2026-12-18 08:00:00');

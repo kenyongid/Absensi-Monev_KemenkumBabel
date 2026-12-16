@@ -7,8 +7,11 @@
             </button>
             <div class="app-brand">
                 <x-layouts.brand-mark size="48" />
-                <strong class="app-brand-name">{{ config('app.name') }}</strong>
-                <strong class="app-brand-short">PARAI</strong>
+                <div class="app-brand-copy">
+                    <strong class="app-brand-name">{{ config('app.name') }}</strong>
+                    <strong class="app-brand-short">PARAI</strong>
+                    <span class="app-brand-subtitle">{{ config('app.brand_description') }}</span>
+                </div>
             </div>
         </div>
 

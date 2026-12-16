@@ -1,8 +1,8 @@
 {{-- AWAL Catatan hari libur mendatang --}}
 @if($upcomingHolidays->isNotEmpty() || $user->role === 'admin')
-    <section aria-labelledby="pengumuman-libur-title" class="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 md:p-6" @if($user->role !== 'admin') data-calendar-pins @endif>
+    <section aria-labelledby="pengumuman-libur-title" class="mb-6 rounded-xl border border-neutral-800 bg-neutral-900 p-4 md:p-6" @if($user->role !== 'admin') data-calendar-pins @endif>
         <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="pengumuman-libur-title" class="text-lg font-bold text-red-900">Pengumuman Hari Libur</h2>
+            <h2 id="pengumuman-libur-title" class="text-lg font-bold text-white">Pengumuman Hari Libur</h2>
         </div>
         <div class="calendar-notes overflow-x-auto">
             <table @class(['calendar-notes-table', 'calendar-notes-with-actions' => $user->role === 'admin']) aria-labelledby="pengumuman-libur-title">
@@ -14,13 +14,13 @@
                 <tbody>
                     @forelse($upcomingHolidays as $date => $holiday)
                         <tr data-calendar-pin-date="{{ $date }}">
-                            <td class="calendar-note-date text-red-950">
+                            <td class="calendar-note-date text-neutral-950">
                                 <time datetime="{{ $date }}">{{ \Carbon\Carbon::parse($date)->locale('id')->translatedFormat('d M Y') }}</time>
                             </td>
                             <td class="text-slate-800">
                                 {{ $holiday }}
                                 @if($date === $todayDate)
-                                    <span class="inline-block rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-900">Hari ini</span>
+                                    <span class="inline-block rounded-full bg-neutral-900 px-2 py-0.5 text-xs font-semibold text-white">Hari ini</span>
                                 @endif
                             </td>
                             @if($user->role === 'admin')
@@ -40,8 +40,8 @@
         @if($user->role === 'admin')
             @php($editingHolidayDate = request()->string('edit_holiday')->toString())
             @php($editingHoliday = $holidays->get($editingHolidayDate))
-            <details id="kelola-hari-libur" class="group mt-4 scroll-mt-24 rounded-xl border border-red-200 bg-white" @if($editingHoliday !== null || session('holiday_message') || $errors->hasAny(['date', 'name', 'original_holiday_date'])) open @endif>
-                <summary class="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl bg-red-50 px-4 py-3 font-semibold text-red-900 [&::-webkit-details-marker]:hidden">
+            <details id="kelola-hari-libur" class="group mt-4 scroll-mt-24 rounded-xl border border-neutral-300 bg-white" @if($editingHoliday !== null || session('holiday_message') || $errors->hasAny(['date', 'name', 'original_holiday_date'])) open @endif>
+                <summary class="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl bg-neutral-100 px-4 py-3 font-semibold text-neutral-950 [&::-webkit-details-marker]:hidden">
                     <span class="flex items-center gap-2">
                         <i class="fa-solid fa-calendar-days" aria-hidden="true"></i>
                         Atur libur
@@ -83,7 +83,7 @@
 
                     <div class="calendar-notes overflow-x-auto">
                         <table class="calendar-notes-table calendar-notes-with-actions">
-                            <caption class="text-red-900">
+                            <caption class="text-neutral-950">
                                 Daftar hari libur · {{ $calendarStart->locale('id')->translatedFormat('F Y') }}
                             </caption>
                             <thead>

@@ -61,6 +61,8 @@ body.bg-primary-white {
     flex: none;
     object-fit: contain;
 }
+.app-brand-copy { display: grid; gap: .2rem; }
+.app-brand-subtitle { color: #c5d3ea; font-size: .6875rem; font-weight: 500; line-height: 1.25; }
 .app-brand-short { display: none; }
 .app-account { display: flex; align-items: center; gap: .55rem; }
 .app-account-name { display: grid; margin-right: .35rem; text-align: right; line-height: 1.2; }
@@ -252,4 +254,15 @@ a.header-avatar:hover { border-color: var(--brand-yellow); background: var(--bra
     body:has(.app-sidebar-drawer[open]) { overflow: hidden; }
     .app-content > main { height: auto; }
     .app-content table th, .app-content table td { min-width: 5rem; }
+}
+
+@media (max-width: 480px) {
+    :root { --header-height: 4.75rem; }
+    .app-header-inner { position: relative; padding-block: .4rem 1.5rem; }
+    .app-brand-subtitle { position: absolute; inset-inline: .75rem; inset-block-end: .35rem; }
+}
+
+@media (max-width: 350px) {
+    :root { --header-height: 5.25rem; }
+    .app-header-inner { padding-block-end: 2.15rem; }
 }

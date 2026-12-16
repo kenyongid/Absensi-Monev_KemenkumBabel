@@ -10,9 +10,11 @@
             <h3 class="font-bold text-gray-800">Absen masuk</h3>
         </div>
         @if($attendance && $attendance->check_in_time)
-            <span class="px-2.5 py-1 rounded-full text-xs font-semibold {{ $attendance->check_in_status === 'tepat_waktu' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800' }}">
+            <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800">
                 {{ $attendance->check_in_status === 'tepat_waktu' ? 'Tepat Waktu' : 'Terlambat' }}
             </span>
+        @elseif($checkInClosed)
+            <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-900">Tidak Masuk</span>
         @else
             <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600">Belum Masuk</span>
         @endif
@@ -44,7 +46,7 @@
     @elseif(!$canCheckIn)
         <p class="rounded-lg bg-blue-50 p-3 text-sm text-blue-900">Absen masuk dibuka pukul {{ $checkInStartTime }} WIB. Muat ulang halaman setelah jam buka.</p>
     @elseif($checkInClosed)
-        <p class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Absen masuk sudah ditutup pukul {{ $checkInClosingTime }} WIB.</p>
+        <p class="rounded-lg bg-red-50 p-3 text-sm text-red-900">Absen masuk sudah ditutup pukul {{ $checkInClosingTime }} WIB.</p>
     @else
         {{-- Form Absen Masuk Kamera --}}
         <div class="space-y-4">

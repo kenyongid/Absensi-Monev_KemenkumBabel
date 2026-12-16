@@ -30,7 +30,7 @@
             {{-- AWAL Blok absen masuk dan absen pulang --}}
             <div id="presensi-hari-ini">
                 @if($attendanceClosed)
-                    <p class="mb-6 rounded-xl bg-rose-50 p-4 font-semibold text-rose-800">Libur kerja hari ini. Presensi ditutup.</p>
+                    <p class="mb-6 rounded-xl bg-neutral-900 p-4 font-semibold text-white">Libur kerja hari ini. Presensi ditutup.</p>
                 @elseif($todayApprovedLeave && $monevDate === $todayDate)
                     <p class="mb-6 rounded-xl bg-blue-50 p-4 font-semibold text-blue-800">Izin atau cuti disetujui untuk hari ini. Jika tanggal perlu dikoreksi, hubungi Supervisor.</p>
                 @else

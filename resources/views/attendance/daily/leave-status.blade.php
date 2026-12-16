@@ -1,9 +1,9 @@
 {{-- AWAL Status izin dan cuti pada halaman presensi --}}
 @if($todayApprovedLeave)
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 p-4 text-blue-950">
         <div>
-            <p class="font-semibold text-emerald-900">Izin disetujui</p>
-            <p class="mt-1 text-sm text-emerald-900">
+            <p class="font-semibold">Izin disetujui</p>
+            <p class="mt-1 text-sm">
                 {{ ucfirst(str_replace('_', ' ', $todayApprovedLeave->leave_category)) }}
                 · {{ \Carbon\Carbon::parse($todayApprovedLeave->start_date)->locale('id')->translatedFormat('d M') }}
                 – {{ \Carbon\Carbon::parse($todayApprovedLeave->end_date)->locale('id')->translatedFormat('d M Y') }}
