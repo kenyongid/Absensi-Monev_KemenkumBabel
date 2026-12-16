@@ -5,27 +5,40 @@ namespace App\Support;
 use App\Models\Administration;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
 final class AnnualLeaveQuota
 {
     public const LIMIT = 12;
-    private const CATEGORY = 'cuti_tahunan';
+    public const CATEGORIES = ['cuti_tahunan', 'cuti_sakit'];
+
+    private const BALANCE_COLUMNS = ['status', 'start_date', 'end_date', 'lama_hari_cuti', 'approved_work_dates'];
 
     // AWAL Saldo dan validasi kuota per tahun kalender
     public static function balance(User $user, int $year, ?int $ignoredId = null, bool $lock = false): array
     {
+        $leaves = self::quotaLeaves($user, $ignoredId)
+            ->where('start_date', '<=', "{$year}-12-31")->where('end_date', '>=', "{$year}-01-01")
+            ->when($lock, fn ($query) => $query->lockForUpdate())
+            ->get(self::BALANCE_COLUMNS);
+
+        return self::summarize($user, $year, $leaves);
+    }
+
+    private static function quotaLeaves(User $user, ?int $ignoredId): Builder
+    {
+        return Administration::where('user_id', $user->id)
+            ->whereIn('leave_category', self::CATEGORIES)
+            ->whereIn('status', ['pending', 'approved'])
+            ->when($ignoredId !== null, fn ($query) => $query->whereKeyNot($ignoredId));
+    }
+
+    private static function summarize(User $user, int $year, iterable $leaves): array
+    {
         $yearStart = "{$year}-01-01";
         $yearEnd = "{$year}-12-31";
-        $leaves = Administration::where('user_id', $user->id)
-            ->where('leave_category', self::CATEGORY)
-            ->whereIn('status', ['pending', 'approved'])
-            ->where('start_date', '<=', $yearEnd)->where('end_date', '>=', $yearStart)
-            ->when($ignoredId !== null, fn ($query) => $query->whereKeyNot($ignoredId))
-            ->when($lock, fn ($query) => $query->lockForUpdate())
-            ->get(['status', 'start_date', 'end_date', 'lama_hari_cuti', 'approved_work_dates']);
-
         $days = ['approved' => 0, 'pending' => 0];
         $holidays = null;
         foreach ($leaves as $leave) {
@@ -57,20 +70,61 @@ final class AnnualLeaveQuota
     // Panggil setelah mengunci baris akun pegawai di dalam transaksi.
     public static function validate(User $user, string $category, array $dates, ?int $ignoredId = null): void
     {
-        if ($category !== self::CATEGORY) {
+        if (!in_array($category, self::CATEGORIES, true)) {
             return;
         }
 
         foreach (array_count_values(array_map(fn ($date) => substr($date, 0, 4), $dates)) as $year => $requestedDays) {
-            $available = self::balance($user, $year, $ignoredId, lock: true)['available'];
+            $balance = self::balance($user, $year, $ignoredId, lock: true);
+            $available = $balance['available'];
             if ($requestedDays > $available) {
                 throw ValidationException::withMessages([
-                    'end_date' => "Kuota cuti tahunan {$year} yang tersedia untuk pengajuan ini adalah {$available} hari kerja. Periode yang dipilih membutuhkan {$requestedDays} hari kerja.",
+                    'end_date' => $available === 0 ? self::unavailableMessage($balance)
+                        : "Kuota cuti tahunan {$year} yang tersedia untuk pengajuan ini adalah {$available} hari kerja. Periode yang dipilih membutuhkan {$requestedDays} hari kerja.",
                 ]);
             }
         }
     }
     // AKHIR Saldo dan validasi kuota per tahun kalender
+
+    // AWAL Periode yang dikunci pada form pegawai
+    // Kirim tanggal kerja agar rentang lintas tahun tidak terkunci hanya karena menyentuh hari libur.
+    public static function blockedWorkDates(User $user, ?int $ignoredId = null): array
+    {
+        $leavesByYear = [];
+        foreach (self::quotaLeaves($user, $ignoredId)->get(self::BALANCE_COLUMNS) as $leave) {
+            $firstYear = (int) substr($leave->start_date, 0, 4);
+            $lastYear = (int) substr($leave->end_date, 0, 4);
+            for ($year = $firstYear; $year <= $lastYear; $year++) {
+                $leavesByYear[$year][] = $leave;
+            }
+        }
+        ksort($leavesByYear);
+
+        $blocked = [];
+        foreach ($leavesByYear as $year => $leaves) {
+            $balance = self::summarize($user, $year, $leaves);
+            if ($balance['available'] === 0) {
+                $start = self::date("{$year}-01-01");
+                $end = self::date("{$year}-12-31");
+                $blocked[] = [
+                    'year' => (string) $year,
+                    'message' => self::unavailableMessage($balance),
+                    'dates' => self::scheduledDates($start, $end, WorkCalendar::holidays($start, $end), $user),
+                ];
+            }
+        }
+
+        return $blocked;
+    }
+
+    private static function unavailableMessage(array $balance): string
+    {
+        return $balance['remaining'] === 0
+            ? "Maaf, jatah cuti kamu sudah habis untuk tahun {$balance['year']}."
+            : "Jatah cuti tahun {$balance['year']} yang tersedia sudah dicadangkan untuk pengajuan yang menunggu persetujuan.";
+    }
+    // AKHIR Periode yang dikunci pada form pegawai
 
     // AWAL Hitung tanggal kerja pengajuan izin/cuti
     public static function workDates(string $from, string $to, User $user): array

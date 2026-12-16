@@ -26,12 +26,22 @@
         </p>
     @endif
 
+    @php
+        $tracksAttendance = $user->canSubmitAttendance();
+        $accountStartDate = $user->created_at?->toDateString();
+        $legend = $tracksAttendance ? ['present' => 'Masuk', 'leave' => 'Izin / Cuti', 'absent' => 'Tidak Masuk'] : [];
+        $legend += ['holiday' => 'Libur', 'commemoration' => 'Peringatan'];
+        if ($user->role !== 'outsourcing') {
+            $legend['agenda'] = 'Agenda Kanwil';
+        }
+    @endphp
     <ul class="mb-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-slate-800" aria-label="Keterangan warna kalender">
-        <li class="inline-flex items-center gap-2"><span class="size-3 rounded-sm border border-red-500 bg-red-100" aria-hidden="true"></span> Libur</li>
-        <li class="inline-flex items-center gap-2"><span class="size-3 rounded-sm border border-amber-500 bg-amber-100" aria-hidden="true"></span> Peringatan</li>
-        @if($user->role !== 'outsourcing')
-            <li class="inline-flex items-center gap-2"><span class="size-3 rounded-sm border border-blue-500 bg-blue-100" aria-hidden="true"></span> Agenda Kanwil</li>
-        @endif
+        @foreach($legend as $tone => $description)
+            <li class="inline-flex items-center gap-2">
+                <span class="calendar-swatch size-3 rounded-sm" data-calendar-tone="{{ $tone }}" aria-hidden="true"></span>
+                {{ $description }}
+            </li>
+        @endforeach
     </ul>
 
     <div class="overflow-x-auto">
@@ -57,40 +67,75 @@
                                     $record = $calendarAttendances->get($date);
                                     $events = $commemorations->get($date, collect());
                                     $agenda = $agendas->get($date);
-                                    $dayColor = match (true) {
-                                        $dayOff => 'bg-red-100',
-                                        $agenda !== null => 'bg-blue-100',
-                                        $events->isNotEmpty() => 'bg-amber-100',
-                                        default => '',
+                                    $workday = !$dayOff || (bool) $securityShifts;
+                                    $checkedIn = $record?->check_in_time && !in_array($record->status, ['izin', 'sakit'], true);
+                                    $leave = $workday && !$checkedIn ? $calendarLeaves->first(fn ($item) => $item->approved_work_dates !== null
+                                        ? in_array($date, $item->approved_work_dates, true)
+                                        : $item->start_date <= $date && $date <= $item->end_date) : null;
+
+                                    // Tanpa jadwal giliran, hari kosong Satpam belum bisa dianggap absen.
+                                    $missedRegularWorkday = $tracksAttendance && !$securityShifts && !$dayOff
+                                        && $accountStartDate !== null && $date >= $accountStartDate
+                                        && ($date < $todayDate || ($date === $todayDate && $checkInClosed));
+                                    $status = match (true) {
+                                        $checkedIn => 'hadir',
+                                        !$workday => null,
+                                        $record?->status === 'sakit' || ($record?->status !== 'izin' && $leave?->leave_category === 'cuti_sakit') => 'sakit',
+                                        $leave?->leave_category !== 'cuti_sakit' && str_starts_with($leave?->leave_category ?? '', 'cuti_') => 'cuti',
+                                        $record?->status === 'izin' || $leave !== null => 'izin',
+                                        $record?->status === 'alpha' || $missedRegularWorkday => 'alpha',
+                                        default => null,
                                     };
-                                    $label = match ($daySchedule) {
+                                    $holidayLabel = match ($daySchedule) {
                                         'nasional' => $holidays->get($date),
-                                        'libur' => $securityShifts ? 'Shift Satpam' : 'Libur kerja',
-                                        default => $securityShifts ? 'Shift Satpam' : 'Masuk kantor',
+                                        'libur' => $securityShifts ? null : 'Libur kerja',
+                                        default => null,
+                                    };
+                                    $dayTone = match ($status) {
+                                        'hadir' => 'present',
+                                        'izin', 'cuti', 'sakit' => 'leave',
+                                        'alpha' => 'absent',
+                                        default => match (true) {
+                                            $holidayLabel !== null => 'holiday',
+                                            $events->isNotEmpty() => 'commemoration',
+                                            $agenda !== null => 'agenda',
+                                            default => null,
+                                        },
                                     };
                                 @endphp
-                                <td class="border align-top p-2 {{ $dayColor }}">
-                                    <time datetime="{{ $date }}" @class(['font-semibold', 'rounded-full bg-slate-900 px-1.5 text-white' => $date === $todayDate]) @if($date === $todayDate) aria-current="date" @endif>{{ $day->day }}</time>
-                                    <div class="{{ $dayOff ? 'text-rose-800' : 'text-gray-700' }}">{{ $label }}</div>
+                                <td class="calendar-day border align-top p-2" @if($dayTone) data-calendar-tone="{{ $dayTone }}" @endif>
+                                    <time datetime="{{ $date }}" @class(['font-semibold', 'rounded-full px-1.5 ring-1 ring-current' => $date === $todayDate]) @if($date === $todayDate) aria-current="date" @endif>{{ $day->day }}</time>
+                                    @if($holidayLabel !== null)
+                                        <p class="calendar-day-label mt-1 rounded px-1 text-xs font-semibold" data-calendar-tone="holiday">{{ $holidayLabel }}</p>
+                                    @elseif($status === null)
+                                        <p>{{ $securityShifts ? 'Shift Satpam' : 'Masuk kantor' }}</p>
+                                    @endif
                                     @if($daySchedule === 'nasional' && $securityShifts)
-                                        <p class="text-xs text-gray-600">Shift Satpam tetap berlaku</p>
+                                        <p class="text-xs">Shift Satpam tetap berlaku</p>
                                     @endif
                                     @foreach($events as $event)
-                                        <p class="mt-1 rounded bg-amber-100 px-1 break-words text-xs font-semibold text-amber-950">{{ $event->name }}</p>
+                                        <p class="calendar-day-label mt-1 rounded px-1 text-xs font-semibold" data-calendar-tone="commemoration">{{ $event->name }}</p>
                                     @endforeach
                                     @if($agenda)
-                                        <a href="#agenda-{{ $date }}" class="mt-1 block break-words rounded bg-blue-100 px-1 text-xs font-semibold text-blue-950 underline">{{ $agenda->title }}</a>
-                                    @endif
-                                    @if($record?->check_in_time)
-                                        <p class="text-emerald-700">Masuk {{ substr($record->check_in_time, 0, 5) }}</p>
-                                        @if($record->check_out_time)
-                                            <p class="text-emerald-700">Pulang {{ substr($record->check_out_time, 0, 5) }}</p>
+                                        @if($user->role === 'admin')
+                                            <a href="#agenda-{{ $date }}" class="mt-1 block break-words rounded bg-blue-100 px-1 text-xs font-semibold text-blue-950 underline">{{ $agenda->title }}</a>
+                                        @else
+                                            <details class="mt-1 break-words rounded bg-blue-100 px-1 text-xs text-blue-950">
+                                                <summary class="cursor-pointer font-semibold underline">{{ $agenda->title }}</summary>
+                                                <p class="mt-1 whitespace-pre-line">{{ $agenda->note }}</p>
+                                            </details>
                                         @endif
-                                    @elseif((!$dayOff || $securityShifts) && in_array($record?->status, ['izin', 'sakit', 'alpha'], true))
-                                        <p class="text-gray-600">{{ $record->status === 'alpha' ? 'Tidak Masuk' : ucfirst($record->status) }}</p>
+                                    @endif
+                                    @if($status === 'hadir')
+                                        <p class="font-semibold">Masuk {{ substr($record->check_in_time, 0, 5) }}</p>
+                                        @if($record->check_out_time)
+                                            <p>Pulang {{ substr($record->check_out_time, 0, 5) }}</p>
+                                        @endif
+                                    @elseif($status !== null)
+                                        <p class="font-semibold">{{ ['izin' => 'Izin', 'cuti' => 'Cuti', 'sakit' => 'Izin Sakit', 'alpha' => 'Tidak Masuk'][$status] }}</p>
                                     @endif
                                     @if($date === $todayDate && !$attendanceClosed && $user->canSubmitAttendance())
-                                        <a class="text-blue-700 underline" href="#presensi-hari-ini">Presensi hari ini</a>
+                                        <a class="font-semibold underline" href="#presensi-hari-ini">Presensi hari ini</a>
                                     @endif
                                 </td>
                             @endif

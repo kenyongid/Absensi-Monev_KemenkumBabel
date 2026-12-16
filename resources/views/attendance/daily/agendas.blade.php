@@ -1,7 +1,7 @@
-@if($user->role !== 'outsourcing' && ($agendas->isNotEmpty() || $user->role === 'admin'))
-    <section class="mb-6 rounded-xl border border-blue-200 bg-blue-50 p-4 md:p-6" aria-labelledby="agendas-title">
+@if($user->role !== 'outsourcing' && ($announcedAgendas->isNotEmpty() || $user->role === 'admin'))
+    <section class="mb-6 rounded-xl border border-blue-200 bg-blue-50 p-4 md:p-6" aria-labelledby="agendas-title" @if($user->role !== 'admin') data-calendar-pins @endif>
         <h2 id="agendas-title" class="text-lg font-bold text-blue-950">Agenda Kanwil bulan ini</h2>
-        @if($agendas->isNotEmpty())
+        @if($announcedAgendas->isNotEmpty())
             <div class="calendar-notes overflow-x-auto">
                 <table @class(['calendar-notes-table', 'calendar-notes-with-actions' => $user->role === 'admin']) aria-labelledby="agendas-title">
                     <thead><tr>
@@ -10,8 +10,8 @@
                         @if($user->role === 'admin') <th scope="col" class="text-right">Aksi</th> @endif
                     </tr></thead>
                     <tbody>
-                    @foreach($agendas as $agenda)
-                        <tr id="agenda-{{ $agenda->date }}" class="scroll-mt-24">
+                    @foreach($announcedAgendas as $agenda)
+                        <tr id="agenda-{{ $agenda->date }}" class="scroll-mt-24" data-calendar-pin-date="{{ $agenda->date }}">
                             <td class="calendar-note-date text-blue-950">
                                 <time datetime="{{ $agenda->date }}">{{ \Carbon\Carbon::parse($agenda->date)->locale('id')->translatedFormat('d M') }}</time>
                             </td>

@@ -183,6 +183,85 @@ class AttendanceScheduleTest extends TestCase
         $this->assertSame(11, AnnualLeaveQuota::balance($employee, 2026)['remaining']);
     }
 
+    public function test_approved_sick_leave_and_annual_leave_share_one_quota(): void
+    {
+        $this->prepareApprovalSchema();
+        $employee = $this->account('user', 'Petugas Kebersihan');
+        $supervisor = $this->account('supervisor', 'Supervisor');
+        $this->createLeave($employee, '2026-12-16')->update([
+            'leave_category' => 'cuti_sakit', 'end_date' => '2026-12-21',
+            'lama_hari_cuti' => 4, 'status' => 'approved',
+        ]);
+
+        $this->actingAs($employee)->get(route('administration.index'))->assertOk()
+            ->assertSee('<strong>8 hari kerja</strong>', false)->assertSee('Disetujui 4 hari kerja')
+            ->assertDontSee('data-leave-quota-fields disabled', false);
+
+        $annualLeave = [
+            'leave_category' => 'cuti_tahunan', 'start_date' => '2026-12-01', 'end_date' => '2026-12-10',
+            'description' => 'Pengajuan cuti tahunan keluarga.',
+        ];
+        $this->post(route('administration.store'), $annualLeave)->assertSessionHasNoErrors();
+        $request = Administration::where('status', 'pending')->firstOrFail();
+        $this->get(route('administration.edit', $request))->assertOk()
+            ->assertDontSee('data-leave-quota-submit disabled', false);
+        $this->put(route('administration.update', $request), $annualLeave)->assertSessionHasNoErrors();
+
+        $oneMoreDay = array_replace($annualLeave, ['start_date' => '2026-12-31', 'end_date' => '2026-12-31']);
+        $this->postJson(route('administration.store'), array_replace($oneMoreDay, ['leave_category' => 'cuti_sakit']))
+            ->assertUnprocessable()->assertJsonValidationErrors('end_date');
+
+        $this->actingAs($supervisor)->post(route('administration.approve', $request))->assertSessionHasNoErrors();
+        $this->actingAs($employee)->get(route('administration.index'))->assertOk()
+            ->assertSee('<strong>0 hari kerja</strong>', false)->assertSee('Maaf, jatah cuti kamu sudah habis')
+            ->assertSee('data-leave-quota-fields disabled', false)->assertSee('data-leave-quota-submit disabled', false);
+
+        foreach (AnnualLeaveQuota::CATEGORIES as $category) {
+            $this->postJson(route('administration.store'), array_replace($oneMoreDay, ['leave_category' => $category]))
+                ->assertUnprocessable()->assertJsonValidationErrors('end_date')
+                ->assertJsonPath('errors.end_date.0', 'Maaf, jatah cuti kamu sudah habis untuk tahun 2026.');
+        }
+        $this->assertDatabaseCount('administrations', 2);
+        $this->assertSame(12, AnnualLeaveQuota::balance($employee, 2027)['remaining']);
+        $this->post(route('administration.store'), array_replace($oneMoreDay, ['leave_category' => 'izin_pribadi']))
+            ->assertSessionHasNoErrors();
+    }
+
+    public function test_calendar_pins_expire_after_their_date_in_jakarta(): void
+    {
+        DB::table('attendance_agendas')->insert([
+            'date' => '2026-12-22', 'title' => 'Agenda uji', 'note' => 'Catatan tetap bisa dilihat di kalender.',
+        ]);
+        DB::table('attendance_holidays')->insert(['date' => '2026-12-22', 'name' => 'Libur uji']);
+        DB::table('attendance_commemorations')->insert([
+            'date' => '2025-12-22', 'name' => 'Peringatan berulang uji', 'repeats_yearly' => true,
+        ]);
+
+        $this->actingAs($this->account('user', 'Duta Layanan'));
+        $this->at('2026-12-22 23:59:59');
+        $this->get(route('attendance.index'))->assertOk()
+            ->assertViewHas('announcedAgendas', fn ($items) => $items->has('2026-12-22'))
+            ->assertViewHas('announcedCommemorations', fn ($items) => $items->get('2026-12-22')->contains('name', 'Peringatan berulang uji'))
+            ->assertViewHas('upcomingHolidays', fn ($items) => $items->has('2026-12-22'));
+
+        $this->at('2026-12-23 00:00:00');
+        $this->get(route('attendance.index'))->assertOk()
+            ->assertDontSee('data-calendar-pin-date="2026-12-22"', false)
+            ->assertDontSee('id="agendas-title"', false)->assertDontSee('id="commemorations-title"', false)
+            ->assertSee('Catatan tetap bisa dilihat di kalender.')->assertSee('Peringatan berulang uji')->assertSee('Libur uji')
+            ->assertSee('data-calendar-pin-date="2026-12-25"', false);
+
+        $this->at('2027-12-22 10:00:00');
+        $this->get(route('attendance.index'))->assertOk()
+            ->assertViewHas('announcedCommemorations', fn ($items) => $items->get('2027-12-22')->contains('name', 'Peringatan berulang uji'));
+
+        $admin = $this->account('admin');
+        $this->actingAs($admin)->withSession(['email_otp_verified' => $admin->emailOtpSessionKey()])
+            ->get(route('attendance.index', ['calendar_month' => '2026-12']))->assertOk()
+            ->assertSee('id="agenda-2026-12-22"', false)->assertSee('Atur agenda Kanwil')
+            ->assertSee('Atur libur')->assertSee('Atur hari peringatan');
+    }
+
     public function test_monitors_see_friday_hours_and_cannot_submit_presensi(): void
     {
         $this->at('2026-12-18 08:00:00');

@@ -48,7 +48,7 @@ Contoh alur presensi dimulai di `attendance/index.blade.php`, masuk ke `attendan
 - Pegawai mengajukan cetak pada periode bulanan di menu **Rekap**. Supervisor dan Admin membuka **Tinjau permintaan rekap** untuk melihat isi dan memberi keputusan. Supervisor memakai akun sendiri, sedangkan Admin memilih Supervisor aktif. Perubahan isi setelah disetujui memerlukan pengajuan ulang.
 
 - Pegawai memproses data sendiri. Admin dan Supervisor mendapat aksi peninjauan. Outsourcing memiliki akses baca dan cakupan historis berdasarkan perusahaan. Terapkan pembatasan pada query atau controller, termasuk permintaan langsung ke URL, file, dan laporan.
-- `AnnualLeaveQuota` memakai kalender kerja Asia/Jakarta dan kuota 12 hari per tahun. Cuti tahunan yang disetujui mengurangi saldo. Hari pada pengajuan pending dicadangkan untuk validasi pengajuan lain dan ditampilkan terpisah. Penolakan melepas cadangan, dan penghapusan persetujuan mengembalikan saldo.
+- `AnnualLeaveQuota` memakai kalender kerja Asia/Jakarta dan satu kuota 12 hari per tahun untuk Cuti Tahunan serta Izin Sakit. Persetujuan kedua kategori, termasuk riwayat lama, mengurangi saldo. Pengajuan yang menunggu mencadangkan hari hingga diputuskan. Penolakan melepas cadangan, dan penghapusan persetujuan mengembalikan saldo. Form dan server memeriksa kuota sesuai tahun periode yang dipilih.
 - `AdministrationController::approve` menyimpan `approved_work_dates` untuk pembagian kuota lintas tahun dan pemulihan presensi. Arsip satu tahun memakai durasi persetujuan yang tersimpan. Arsip lintas tahun tanpa daftar tanggal memakai kalender dan divisi saat ini. Pertahankan transaksi dan kunci baris pengguna pada setiap perubahan izin/cuti.
 - Foto dan lampiran disimpan di disk employee-files dengan root storage/app/employee-files. Rute photo.preview menangani otorisasi akses. Direktori tersebut harus tetap berada di luar direktori web public.
 - Admin wajib OTP email. Supervisor juga wajib jika AUTH_STAFF_EMAIL_VERIFICATION aktif. Saat mengubah login, uji kredensial salah, akun nonaktif, OTP salah atau kedaluwarsa, dan pengalihan sesuai peran.
@@ -120,11 +120,166 @@ Untuk upload foto profil hingga 5 MB, setel `upload_max_filesize=5M` dan `post_m
 2. Setel `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` ke origin HTTPS sebenarnya, dan `SESSION_SECURE_COOKIE=true` di lingkungan server. Gunakan kredensial database dan SMTP produksi. Pertahankan `APP_KEY` dari instalasi yang dipindahkan melalui penyimpanan rahasia. Buat kunci baru hanya untuk instalasi baru.
 3. Cadangkan database serta `storage/app/employee-files` bersama-sama. Untuk instalasi lama yang masih menyimpan lampiran di `storage/app/public`, sertakan direktori itu di cadangan dan pemindahan agar migrasi penyimpanan privat dapat memprosesnya. Uji pemulihan salinan di staging sebelum menjalankan migrasi produksi.
 4. Instal dependensi PHP produksi dengan `composer install --no-dev --optimize-autoloader`. Bangun aset dengan `npm ci` dan `npm run build` di lingkungan build, lalu sertakan `public/build` dalam hasil deploy. Setelah cadangan dan konfigurasi tersedia, jalankan `php artisan config:clear`, `php artisan migrate --force`, dan `php artisan config:cache`.
-5. Uji dari HP melalui HTTPS. Masuk sebagai pegawai, ambil foto dengan kamera dan lokasi, kirim Monev, absen pulang, dan buka satu foto lama dengan akun yang berwenang. Uji juga OTP Admin, reset kata sandi lewat email sungguhan, serta pengajuan izin dengan lampiran. Cetak ulang surat setelah mengganti domain karena QR menyimpan alamat lengkap dari `APP_URL`. Pindai QR baru dan masuk dengan akun yang berhak melihat surat.
+5. Uji dari HP melalui HTTPS. Masuk sebagai pegawai, ambil foto dengan kamera dan lokasi, kirim Monev, absen pulang, dan buka satu foto lama dengan akun yang berwenang. Uji juga OTP Admin, reset kata sandi lewat email sungguhan, serta pengajuan izin dengan lampiran. Cetak ulang surat dan rekap setelah mengganti domain karena QR menyimpan alamat saat dokumen dicetak. Pindai QR tanda tangan yang baru dari jendela privat untuk memastikan gambar terbuka tanpa login. Uji akses dokumen lengkap secara terpisah menggunakan akun yang berwenang.
 6. Catat durasi dari klik Masuk hingga form OTP muncul dan waktu email tiba. Bandingkan juga durasi pengajuan cuti dengan dan tanpa pengiriman notifikasi pada staging. Pertimbangkan antrean untuk notifikasi pengajuan setelah ada data perlambatan dan layanan worker siap. OTP tetap dikirim ketika login.
 
-### Opsi Docker pada VPS
+## Menjalankan PARAI dengan Docker
 
-Gunakan Docker Compose jika tim mengelola VPS atau server Linux. Siapkan `Dockerfile` yang membangun aset Vite dan dependensi Composer, lalu menjalankan aplikasi PHP dengan ekstensi PDO MySQL dan GD. Definisikan aplikasi, reverse proxy HTTPS, dan MySQL di Compose. Gunakan MySQL terkelola jika tim ingin menyerahkan pengelolaan database ke penyedia hosting. [Panduan Docker Compose untuk produksi](https://docs.docker.com/compose/how-tos/production/)
+Gunakan Docker dengan plugin Compose. Di Windows, jalankan dari PowerShell jika Docker Desktop sudah aktif, atau dari shell Ubuntu jika Docker Engine dipasang di WSL 2. Untuk VPS Linux, pasang Docker Engine dan plugin Compose. [Panduan Windows](https://docs.docker.com/desktop/setup/install/windows-install/) · [Panduan Docker Engine Ubuntu](https://docs.docker.com/engine/install/ubuntu/)
 
-Simpan data MySQL dan `storage/app/employee-files` pada volume persisten. Masukkan `APP_KEY`, `DB_*`, dan SMTP melalui konfigurasi server, dan set `APP_URL` ke domain HTTPS. Cadangkan database dan file privat bersama, jalankan migrasi setelah pemulihan data, lalu uji OTP dan QR dari HP. Pembaruan rutin mencakup membangun ulang image, menerapkan migrasi, memantau log, dan memeriksa cadangan. [Dokumentasi volume Docker](https://docs.docker.com/reference/compose-file/volumes/)
+### Konfigurasi lokal
+
+Salin `.env.docker.example` ke `.env.docker`. Isi `APP_KEY` dengan kunci Laravel dan gunakan kata sandi acak yang berbeda untuk `DB_PASSWORD` serta `MYSQL_ROOT_PASSWORD`. Untuk instalasi kosong, jalankan `php artisan key:generate --show` atau buat 32 byte acak dalam format `base64:...`. Saat memulihkan instalasi lama, gunakan `APP_KEY` dari instalasi asal agar tautan bertanda tangan tetap dapat diverifikasi pada alamat yang digunakan saat penerbitan. File `.env.docker` disimpan di luar Git dan build image.
+
+Jalankan dari direktori proyek. Untuk data lama, pulihkan database sebelum menjalankan migrasi di bawah.
+
+~~~text
+docker compose --env-file .env.docker --profile local up -d --build --wait
+docker compose --env-file .env.docker exec -u www-data app php artisan migrate --force
+docker compose --env-file .env.docker exec -u www-data app php artisan db:seed --force
+~~~
+
+PARAI tersedia di `http://localhost:8080`. Inbox Mailpit untuk OTP dan reset kata sandi tersedia di `http://localhost:8025`. Untuk database uji kosong, jalankan seeder `UserSeeder` secara eksplisit, lalu langsung set kata sandi privat untuk akun `admin@example.com` dengan `php artisan security:reset-password admin@example.com` di service `app`. Gunakan username `admin` dan ambil OTP dari Mailpit. [Panduan Mailpit](https://mailpit.axllent.org/docs/install/docker/)
+
+### Memindahkan instalasi Laragon yang sudah digunakan
+
+1. Ekspor database Laragon sebagai SQL, termasuk tabel `migrations`, dan siapkan salinan `storage/app/employee-files`. Gunakan dump yang dapat diimpor ke nama database yang disetel di `.env.docker`. Simpan dump dan berkas pegawai di penyimpanan privat.
+2. Jalankan `docker compose --env-file .env.docker up -d --wait db` untuk menyiapkan target yang kosong. Salin dump dengan `docker compose --env-file .env.docker cp backup.sql db:/tmp/parai-restore.sql`, lalu impor dengan perintah berikut.
+
+   ~~~text
+   docker compose --env-file .env.docker exec -T db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE" < /tmp/parai-restore.sql'
+   ~~~
+
+3. Setelah impor berhasil, mulai stack lokal untuk membuat volume aplikasi. Dari root checkout yang memiliki salinan berkas Laragon, jalankan perintah berikut. Jika salinan berasal dari direktori backup lain, gunakan path salinan tersebut untuk argumen pertama `cp`.
+
+   ~~~text
+   docker compose --env-file .env.docker --profile local up -d --build --wait
+   docker compose --env-file .env.docker cp storage/app/employee-files/. app:/var/www/html/storage/app/employee-files/
+   docker compose --env-file .env.docker exec -u root app chown -R www-data:www-data storage/app/employee-files
+   docker compose --env-file .env.docker exec -u www-data app php artisan migrate --force
+   ~~~
+
+4. Periksa akun, histori presensi, satu lampiran izin dan satu QR tanda tangan sebelum mengalihkan pengguna ke instalasi Docker. Cetak ulang dokumen yang QR-nya masih menyimpan alamat lama.
+
+### Operasional dan hosting
+
+- `Dockerfile` membangun aset Vite dan dependensi Composer. Apache menyajikan `public/`. `compose.yaml` memasang volume `mysql_data` untuk database dan `app_storage` untuk foto, lampiran, serta tanda tangan. `docker compose down` mempertahankan kedua volume. Cadangkan database dan penyimpanan privat bersama sebelum pembaruan besar. [Dokumentasi volume Docker](https://docs.docker.com/reference/compose-file/volumes/)
+- Pada VPS, jalankan Compose tanpa profil `local` dan arahkan reverse proxy HTTPS ke `127.0.0.1:8080`. Isi domain HTTPS di `APP_URL`, set `APP_ENV=production`, `SESSION_SECURE_COOKIE=true`, dan isi SMTP sungguhan. Konfigurasikan proxy tepercaya dan uji OTP, reset kata sandi, kamera, serta QR dari HP. [Panduan Compose produksi](https://docs.docker.com/compose/how-tos/production/)
+- Untuk pembaruan, buat cadangan, bangun ulang aplikasi dengan `up -d --build --wait`, dan jalankan `php artisan migrate --force` dalam service `app`. Gunakan `docker compose --env-file .env.docker ps` dan `docker compose --env-file .env.docker logs app db` untuk memeriksa status.
+
+## Deploy Docker di server kantor dengan subdomain publik
+
+Panduan ini memakai VM Ubuntu 24.04 LTS dan contoh subdomain `parai.example.org`. Ganti subdomain, IP, dan detail SMTP dengan data yang disediakan tim TI. Pengguna membuka subdomain lewat HTTPS dari jaringan seluler atau Wi-Fi. MySQL tetap di jaringan internal Docker dan SSH menggunakan jalur administrasi kantor.
+
+### 1. Siapkan jalur publik dan DNS kantor
+
+| Infrastruktur kantor | DNS publik | Jalur ke PARAI |
+| --- | --- | --- |
+| Kantor sudah memiliki reverse proxy atau WAF publik | Arahkan `parai` ke IPv4 publik gateway dengan record `A`, atau gunakan `CNAME` ke hostname gateway sesuai konfigurasi tim TI. | Gateway menangani HTTPS. Arahkan upstream ke alamat privat VM pada port backend dan izinkan akses backend hanya dari gateway melalui ACL jaringan. |
+| Kantor memakai firewall atau router dengan IPv4 publik dan VM khusus PARAI | Buat record `A` `parai` menuju IPv4 publik router. | Tim TI meneruskan TCP `80` dan `443` ke VM untuk Caddy. Apache aplikasi tetap terikat ke `127.0.0.1:8080` pada VM. |
+
+Tetapkan IP privat VM yang tetap. Tambahkan record `AAAA` hanya jika jalur IPv6 publik sudah siap. Jika kantor berada di balik CGNAT dan belum memiliki gateway publik yang bisa meneruskan trafik, tim TI perlu menyediakan jalur publik yang dapat menerima koneksi masuk, misalnya IPv4 publik dari ISP. DNS saja tidak membuat server privat dapat dijangkau dari internet. [RFC tentang ruang alamat CGNAT](https://www.rfc-editor.org/info/rfc6598/) · [Persyaratan HTTPS Caddy](https://caddyserver.com/docs/automatic-https)
+
+### 2. Pasang Docker dan siapkan konfigurasi produksi
+
+Di VM Ubuntu, ikuti bagian **Install using the apt repository** pada [panduan Docker Engine untuk Ubuntu](https://docs.docker.com/engine/install/ubuntu/). Pasang Engine dan plugin Compose dari repositori itu. Pastikan VM diizinkan mengambil image serta dependensi build, atau siapkan image melalui sistem build kantor. Periksa instalasi dengan perintah berikut.
+
+~~~bash
+sudo systemctl enable --now docker
+sudo docker version
+sudo docker compose version
+~~~
+
+Salin checkout lengkap ke VM, termasuk `Dockerfile`, `compose.yaml`, `.dockerignore`, `.env.docker.example`, dan `docker/`. Git hanya membawa file yang sudah masuk commit. Salin konfigurasi contoh saat penyiapan pertama dan batasi akses file rahasia.
+
+~~~bash
+umask 077
+if [ ! -e .env.docker ]; then
+    cp .env.docker.example .env.docker
+fi
+chmod 600 .env.docker
+nano .env.docker
+~~~
+
+Setel nilai ini di `.env.docker`.
+
+~~~dotenv
+APP_ENV=production
+APP_URL=https://parai.example.org
+SESSION_SECURE_COOKIE=true
+PARAI_PORT=8080
+~~~
+
+Pertahankan `APP_KEY` dari instalasi yang datanya dipindahkan. Isi `DB_PASSWORD` dan `MYSQL_ROOT_PASSWORD` dengan kata sandi baru yang berbeda. Isi `MAIL_HOST`, `MAIL_PORT`, `MAIL_SCHEME`, `MAIL_REQUIRE_TLS`, `MAIL_USERNAME`, `MAIL_PASSWORD`, dan `MAIL_FROM_ADDRESS` sesuai pengirim resmi. Pastikan VM dapat menjangkau SMTP agar OTP, tautan reset, dan notifikasi pengajuan terkirim. `compose.yaml` sudah menetapkan `APP_DEBUG=false`. Jalankan produksi tanpa profil `local` agar Mailpit tidak berjalan.
+
+### 3. Pindahkan data sebelum mengalihkan pengguna
+
+Ambil data dari sistem yang benar-benar dipakai pegawai. Jeda pengisian presensi, Monev, dan pengajuan baru saat mengambil salinan final. Untuk Laragon, ekspor SQL beserta tabel `migrations` sebagai `parai.sql` dan arsipkan folder `storage/app` dengan path `app` di dalam `storage-app.tar.gz`. Dari Bash di folder proyek Laragon, arsipnya bisa dibuat dengan `tar -C storage -czf ~/parai-migrasi/storage-app.tar.gz app` setelah folder tujuan dibuat dan dilindungi. Untuk Docker Desktop, gunakan terminal Bash yang terhubung ke Docker Desktop dan jalankan dari folder proyek.
+
+~~~bash
+umask 077
+mkdir -p ~/parai-migrasi
+docker compose --env-file .env.docker exec -T db sh -c \
+  'MYSQL_PWD="$MYSQL_PASSWORD" mysqldump --single-transaction --no-tablespaces --set-gtid-purged=OFF -u "$MYSQL_USER" "$MYSQL_DATABASE"' \
+  > ~/parai-migrasi/parai.sql
+docker compose --env-file .env.docker exec -T app \
+  tar -C /var/www/html/storage -czf - app \
+  > ~/parai-migrasi/storage-app.tar.gz
+test -s ~/parai-migrasi/parai.sql
+tar -tzf ~/parai-migrasi/storage-app.tar.gz
+~~~
+
+Setelah kedua backup berhasil, pindahkan melalui SFTP atau SCP ke `~/parai-migrasi` pada VM. Simpan folder tersebut dengan izin `700` dan file backup dengan izin `600`. Jalankan pemulihan dari folder proyek di VM. Impor SQL berikut hanya untuk database target yang baru dan kosong.
+
+~~~bash
+parai() { sudo docker compose --env-file .env.docker "$@"; }
+
+parai config --quiet
+parai up -d --wait db
+parai exec -T db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' \
+  < ~/parai-migrasi/parai.sql
+~~~
+
+Setelah impor berhasil, buat volume aplikasi dengan menjalankan service `app`, pulihkan berkas, lalu jalankan migrasi yang tertunda. [Dokumentasi `mysqldump`](https://dev.mysql.com/doc/refman/8.4/en/mysqldump.html)
+
+~~~bash
+parai up -d --build app
+parai exec -T -u root app tar -xzf - -C /var/www/html/storage \
+  < ~/parai-migrasi/storage-app.tar.gz
+parai exec -u root app chown -R www-data:www-data storage/app
+parai exec -u www-data app php artisan migrate --force
+parai ps
+curl -fsS -o /dev/null http://127.0.0.1:8080/login
+~~~
+
+Lanjutkan setelah tiap langkah berhasil. Untuk penggunaan rutin, cadangkan database dan `storage/app` secara terjadwal ke penyimpanan terpisah yang dikelola kantor, lalu uji pemulihannya. Hindari `docker compose down -v` pada instalasi aktif karena opsi `-v` menghapus volume data.
+
+### 4. Pasang HTTPS sesuai jalur jaringan
+
+**Jika Caddy berjalan di VM PARAI**, pasang paket stabil dari [panduan instalasi Caddy untuk Ubuntu](https://caddyserver.com/docs/install). Tambahkan blok ini di `/etc/caddy/Caddyfile`.
+
+~~~caddyfile
+parai.example.org {
+    reverse_proxy 127.0.0.1:8080
+}
+~~~
+
+~~~bash
+sudo caddy validate --config /etc/caddy/Caddyfile
+sudo systemctl reload caddy
+sudo systemctl status caddy --no-pager
+~~~
+
+Saat DNS publik dan jalur TCP `80` serta `443` sudah aktif, Caddy mengurus penerbitan, pembaruan sertifikat, dan pengalihan HTTP ke HTTPS. [Panduan HTTPS otomatis](https://caddyserver.com/docs/automatic-https)
+
+**Jika HTTPS ditangani gateway kantor pada mesin terpisah**, gunakan sertifikat di gateway. Terapkan ACL jaringan lebih dulu agar hanya gateway yang bisa menjangkau port backend `8080`. Ganti alamat bind pada pemetaan port `app` di `compose.yaml` dari `127.0.0.1` ke IP privat VM, lalu jalankan `parai up -d --wait app` untuk menerapkan pemetaan. Arahkan upstream dari gateway ke IP privat tersebut pada port `8080` dan cek koneksi dari sisi gateway. Docker mempunyai aturan penerusan port sendiri, sehingga ACL jaringan perlu diperiksa bersama konfigurasi firewall VM. Gateway harus meneruskan `Host` asli beserta skema HTTPS dan IP klien yang telah diproses oleh proxy tepercaya. [Port publishing Docker](https://docs.docker.com/engine/network/port-publishing/) · [Docker dan firewall](https://docs.docker.com/engine/network/packet-filtering-firewalls/)
+
+Pada kedua jalur, akses `https://parai.example.org/login` lewat proxy dan lihat alamat sumber yang dicatat Apache dengan `parai logs --tail=40 app`. Untuk Caddy di VM yang sama, Docker bisa membuat Apache melihat IP gateway jaringan Docker. Jika alamat itu belum dipercaya, tambahkan hanya alamat proxy atau gateway yang terverifikasi ke `$proxies` di [`TrustProxies.php`](app/Http/Middleware/TrustProxies.php), lalu jalankan `parai up -d --build --wait app`. Periksa lagi saat jaringan Docker dibuat ulang. Laravel memakai informasi proxy ini untuk mengenali HTTPS dan IP pengunjung. [Dokumentasi proxy tepercaya Laravel](https://laravel.com/docs/12.x/requests#configuring-trusted-proxies)
+
+### 5. Uji dari HP dan dokumen yang baru dicetak
+
+1. Cek DNS publik, misalnya dengan `nslookup parai.example.org 1.1.1.1`. Matikan Wi-Fi dan VPN di HP, lalu buka `https://parai.example.org` dengan data seluler. Pastikan sertifikat diterima browser dan alamat tetap pada subdomain tersebut setelah login. Jika alamat hanya gagal dari Wi-Fi kantor, minta tim TI memeriksa DNS internal atau dukungan NAT loopback.
+2. Dengan akun uji, cek kamera depan dan belakang, izin lokasi, kirim presensi atau Monev, dan buka satu foto lama. Uji OTP Admin serta tautan reset. Tautan email harus mengarah ke subdomain publik baru. [Fitur browser yang memerlukan HTTPS](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts/features_restricted_to_secure_contexts)
+3. Cetak satu bukti izin/cuti yang disetujui dan satu rekap resmi yang disetujui dengan tanda tangan Supervisor. Pindai masing-masing QR dari browser privat di HP melalui data seluler. Hasil yang diharapkan adalah gambar tanda tangan PNG tanpa login. Uji akses dokumen lengkap secara terpisah untuk memastikan akun yang berwenang tetap diperlukan.
+4. Cetak ulang dokumen yang QR-nya masih memuat alamat ngrok atau domain lama. Jika QR baru gagal, cek URL hasil pindai, persetujuan dan versi rekap, ketersediaan berkas tanda tangan di `storage/app/employee-files`, serta kesamaan `APP_KEY` dengan instalasi asal. Proxy atau WAF harus meneruskan query string QR agar Laravel dapat memvalidasi tautan.
+5. Setelah data lama, email, dan kedua jenis QR lolos uji, bagikan subdomain baru. Pertahankan cadangan instalasi lama sampai pemulihan data dan penerimaan pengguna selesai.

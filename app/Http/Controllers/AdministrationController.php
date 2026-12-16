@@ -93,7 +93,7 @@ class AdministrationController extends Controller
             'active' => 'administration',
             'categories' => self::getCategories(),
             'pastLeaves' => $pastLeaves,
-            'annualLeaveBalances' => $this->annualLeaveBalances($user),
+            ...$this->leaveFormQuota($user),
         ]);
     }
 
@@ -141,7 +141,7 @@ class AdministrationController extends Controller
                 'active' => 'administration',
                 'categories' => self::getCategories(),
                 'pastLeaves' => $pastLeaves,
-                'annualLeaveBalances' => $this->annualLeaveBalances($user),
+                ...$this->leaveFormQuota($user),
             ]);
         }
 
@@ -307,7 +307,7 @@ class AdministrationController extends Controller
             'title' => 'Edit Pengajuan Izin',
             'active' => 'administration',
             'categories' => self::getCategories(),
-            'annualLeaveBalances' => $this->annualLeaveBalances(auth()->user(), $administration),
+            ...$this->leaveFormQuota(auth()->user(), $administration),
         ]);
     }
 
@@ -430,12 +430,38 @@ class AdministrationController extends Controller
     private function annualLeaveBalances(User $user, ?Administration $leave = null): array
     {
         $years = [Carbon::now(WorkCalendar::TIMEZONE)->year];
-        if ($leave?->leave_category === 'cuti_tahunan') {
+        if ($leave && in_array($leave->leave_category, AnnualLeaveQuota::CATEGORIES, true)) {
             $years[] = (int) substr($leave->start_date, 0, 4);
             $years[] = (int) substr($leave->end_date, 0, 4);
         }
 
         return array_map(fn ($year) => AnnualLeaveQuota::balance($user, $year), array_unique($years));
+    }
+
+    private function leaveFormQuota(User $user, ?Administration $leave = null): array
+    {
+        $today = Carbon::today(WorkCalendar::TIMEZONE)->toDateString();
+        $start = old('start_date', $leave?->start_date ?? $today);
+        $end = old('end_date', $leave?->end_date ?? $today);
+        $category = old('leave_category', $leave?->leave_category ?? array_key_first(self::getCategories()));
+        $blocks = AnnualLeaveQuota::blockedWorkDates($user, $leave?->id);
+        $message = null;
+
+        if (in_array($category, AnnualLeaveQuota::CATEGORIES, true) && is_string($start) && is_string($end) && $start <= $end) {
+            foreach ($blocks as $block) {
+                $sameYear = str_starts_with($start, $block['year'] . '-') && str_starts_with($end, $block['year'] . '-');
+                if ($sameYear || collect($block['dates'])->contains(fn ($date) => $date >= $start && $date <= $end)) {
+                    $message = $block['message'];
+                    break;
+                }
+            }
+        }
+
+        return [
+            'annualLeaveBalances' => $this->annualLeaveBalances($user, $leave),
+            'quotaBlocks' => $blocks,
+            'quotaBlockMessage' => $message,
+        ];
     }
     // AKHIR Saldo cuti untuk form pegawai
 

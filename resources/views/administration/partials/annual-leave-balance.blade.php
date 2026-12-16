@@ -5,6 +5,7 @@
             <p class="font-semibold">Sisa cuti tahunan {{ $balance['year'] }}</p>
             <p class="mt-1"><strong>{{ $balance['remaining'] }} hari kerja</strong> dari {{ $balance['limit'] }} hari kerja.</p>
             <p class="mt-1 text-xs text-slate-700">Disetujui {{ $balance['used'] }} hari kerja. Menunggu persetujuan {{ $balance['pending'] }} hari kerja.</p>
+            <p class="mt-1 text-xs text-slate-700">Cuti Tahunan dan Izin Sakit memakai kuota yang sama.</p>
             @if($balance['pending'])
                 <p class="mt-1 text-xs text-slate-700">Tersedia untuk pengajuan lain {{ $balance['available'] }} hari kerja.</p>
             @endif

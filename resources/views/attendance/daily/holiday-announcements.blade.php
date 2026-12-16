@@ -1,6 +1,6 @@
 {{-- AWAL Catatan hari libur mendatang --}}
 @if($upcomingHolidays->isNotEmpty() || $user->role === 'admin')
-    <section aria-labelledby="pengumuman-libur-title" class="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 md:p-6">
+    <section aria-labelledby="pengumuman-libur-title" class="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 md:p-6" @if($user->role !== 'admin') data-calendar-pins @endif>
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 id="pengumuman-libur-title" class="text-lg font-bold text-red-900">Pengumuman Hari Libur</h2>
         </div>
@@ -13,7 +13,7 @@
                 </tr></thead>
                 <tbody>
                     @forelse($upcomingHolidays as $date => $holiday)
-                        <tr>
+                        <tr data-calendar-pin-date="{{ $date }}">
                             <td class="calendar-note-date text-red-950">
                                 <time datetime="{{ $date }}">{{ \Carbon\Carbon::parse($date)->locale('id')->translatedFormat('d M Y') }}</time>
                             </td>

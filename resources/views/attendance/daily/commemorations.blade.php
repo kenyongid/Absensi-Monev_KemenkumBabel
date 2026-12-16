@@ -1,7 +1,7 @@
-@if(($commemorations->isNotEmpty() || $user->role === 'admin'))
-    <section class="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 md:p-6" aria-labelledby="commemorations-title">
+@if($announcedCommemorations->isNotEmpty() || $user->role === 'admin')
+    <section class="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 md:p-6" aria-labelledby="commemorations-title" @if($user->role !== 'admin') data-calendar-pins @endif>
         <h2 id="commemorations-title" class="text-lg font-bold text-amber-950">Peringatan bulan ini</h2>
-        @if($commemorations->isNotEmpty())
+        @if($announcedCommemorations->isNotEmpty())
             <div class="calendar-notes overflow-x-auto">
                 <table @class(['calendar-notes-table', 'calendar-notes-with-actions' => $user->role === 'admin']) aria-labelledby="commemorations-title">
                     <thead><tr>
@@ -10,9 +10,9 @@
                         @if($user->role === 'admin') <th scope="col" class="calendar-note-actions-cell">Aksi</th> @endif
                     </tr></thead>
                     <tbody>
-                    @foreach($commemorations as $date => $events)
+                    @foreach($announcedCommemorations as $date => $events)
                         @foreach($events as $event)
-                            <tr>
+                            <tr data-calendar-pin-date="{{ $date }}">
                                 <td class="calendar-note-date">
                                     <time datetime="{{ $date }}" class="font-semibold text-amber-950">{{ \Carbon\Carbon::parse($date)->locale('id')->translatedFormat('d M') }}</time>
                                 </td>

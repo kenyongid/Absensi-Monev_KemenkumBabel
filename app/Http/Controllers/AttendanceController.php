@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Administration;
 use App\Models\Attendance;
 use App\Models\MonevActivity;
 use App\Models\OfficeSetting;
@@ -35,7 +36,7 @@ class AttendanceController extends Controller
     public function index(Request $request)
     {
         $user = auth()->user();
-        $now = Carbon::now('Asia/Jakarta');
+        $now = Carbon::now(WorkCalendar::TIMEZONE);
         $today = $now->toDateString();
         $office = OfficeSetting::getActive();
         $schedule = WorkCalendar::todaySchedule($now);
@@ -43,9 +44,18 @@ class AttendanceController extends Controller
         $calendarStart = Carbon::createFromFormat('!Y-m', $month, WorkCalendar::TIMEZONE);
         $calendarEnd = $calendarStart->copy()->endOfMonth();
         $holidays = WorkCalendar::holidays($calendarStart, $calendarEnd);
+        $commemorations = WorkCalendar::commemorationsForMonth($calendarStart);
+        $agendas = $user->role === 'outsourcing' ? collect() : DB::table('attendance_agendas')
+            ->whereBetween('date', [$calendarStart->toDateString(), $calendarEnd->toDateString()])
+            ->orderBy('date')->get()->keyBy('date');
         $calendarAttendances = $user->canSubmitAttendance() ? Attendance::where('user_id', $user->id)
             ->whereBetween('date', [$calendarStart->toDateString(), $calendarEnd->toDateString()])
             ->get()->keyBy(fn (Attendance $record) => $record->date->toDateString()) : collect();
+        $approvedLeaves = Administration::where('user_id', $user->id)->where('status', 'approved');
+        $calendarLeaves = $user->canSubmitAttendance() ? (clone $approvedLeaves)
+            ->where('start_date', '<=', $calendarEnd->toDateString())
+            ->where('end_date', '>=', $calendarStart->toDateString())
+            ->get(['start_date', 'end_date', 'leave_category', 'approved_work_dates']) : collect();
 
         $attendance = Attendance::where('user_id', $user->id)
             ->whereDate('date', $today)
@@ -81,13 +91,12 @@ class AttendanceController extends Controller
             && !in_array($checkoutAttendance?->status, ['izin', 'sakit'], true) && $activityCount < 10;
 
         // Cek pengajuan cuti pending atau yang sedang aktif hari ini untuk user
-        $userPendingLeave = \App\Models\Administration::where('user_id', $user->id)
+        $userPendingLeave = Administration::where('user_id', $user->id)
             ->where('status', 'pending')
             ->latest()
             ->first();
 
-        $todayApprovedLeave = \App\Models\Administration::where('user_id', $user->id)
-            ->where('status', 'approved')
+        $todayApprovedLeave = $approvedLeaves
             ->whereDate('start_date', '<=', $today)
             ->whereDate('end_date', '>=', $today)
             ->first();
@@ -103,12 +112,14 @@ class AttendanceController extends Controller
             'calendarStart' => $calendarStart,
             'calendarEnd' => $calendarEnd,
             'holidays' => $holidays,
-            'commemorations' => WorkCalendar::commemorationsForMonth($calendarStart),
-            'agendas' => $user->role === 'outsourcing' ? collect() : DB::table('attendance_agendas')
-                ->whereBetween('date', [$calendarStart->toDateString(), $calendarEnd->toDateString()])
-                ->orderBy('date')->get()->keyBy('date'),
+            'commemorations' => $commemorations,
+            'agendas' => $agendas,
+            // Kalender dan pengelolaan admin tetap memakai data sebulan penuh.
+            'announcedCommemorations' => $user->role === 'admin' ? $commemorations : $commemorations->filter(fn ($events, $date) => $date >= $today),
+            'announcedAgendas' => $user->role === 'admin' ? $agendas : $agendas->filter(fn ($agenda, $date) => $date >= $today),
             'upcomingHolidays' => WorkCalendar::upcomingHolidays($now),
             'calendarAttendances' => $calendarAttendances,
+            'calendarLeaves' => $calendarLeaves,
             'today' => $now->locale('id')->translatedFormat('l, d F Y'),
             'todayActivities' => $todayActivities,
             'activityCount' => $activityCount,

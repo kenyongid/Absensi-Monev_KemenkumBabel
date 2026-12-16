@@ -44,6 +44,8 @@ Siapkan PHP 8.2 atau lebih baru dengan ekstensi PDO MySQL dan GD, Composer, MySQ
 
 3. Gunakan akun pengujian yang disiapkan untuk database lokal. `php artisan db:seed` hanya menambahkan divisi referensi. Lihat panduan developer untuk data demo opsional, pemulihan database yang sudah digunakan, dan penyiapan mailer bagi OTP serta reset kata sandi.
 
+Untuk menjalankan PARAI dengan Docker Compose, ikuti [panduan Docker](README-DEVELOPER.md#menjalankan-parai-dengan-docker). Stack lokal menyediakan PHP/Apache, MySQL, dan Mailpit untuk pengujian email.
+
 Jika pindah dari instalasi yang sudah digunakan, ikuti [langkah pemulihan data setelah `git pull`](README-DEVELOPER.md#menyamakan-data-setelah-git-pull) untuk membawa akun, riwayat, pengaturan, dan foto dari cadangan instalasi sumber.
 
 ## Dokumentasi tim

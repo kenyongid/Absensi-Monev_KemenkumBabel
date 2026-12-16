@@ -6,6 +6,39 @@ const officeLat = Number(latitude);
 const officeLng = Number(longitude);
 const officeRadius = Number(radius);
 
+// AWAL Pin kalender untuk pegawai
+// Kolom tanggal berakhir pada tengah malam WIB, termasuk ketika dashboard tetap terbuka.
+if (document.querySelector('[data-calendar-pins]')) {
+    let expiryTimer;
+
+    function clearExpiredCalendarPins() {
+        clearTimeout(expiryTimer);
+        const now = Date.now();
+        let nextExpiry = Infinity;
+
+        for (const section of document.querySelectorAll('[data-calendar-pins]')) {
+            for (const row of section.querySelectorAll('[data-calendar-pin-date]')) {
+                const expiry = Date.parse(`${row.dataset.calendarPinDate}T24:00:00+07:00`);
+                if (expiry <= now) {
+                    row.remove();
+                } else {
+                    nextExpiry = Math.min(nextExpiry, expiry);
+                }
+            }
+            if (!section.querySelector('[data-calendar-pin-date]')) section.remove();
+        }
+
+        if (Number.isFinite(nextExpiry)) {
+            expiryTimer = setTimeout(clearExpiredCalendarPins, Math.min(nextExpiry - now, 2_147_483_647));
+        }
+    }
+
+    document.addEventListener('visibilitychange', clearExpiredCalendarPins);
+    window.addEventListener('pageshow', clearExpiredCalendarPins);
+    clearExpiredCalendarPins();
+}
+// AKHIR Pin kalender untuk pegawai
+
 function refreshAttendanceLocation() {
     const badge = document.getElementById('locationStatusBadge');
     if (!badge) return;

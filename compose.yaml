@@ -1,0 +1,73 @@
+name: parai
+
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:${PARAI_PORT:-8080}:80"
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      APP_DEBUG: "false"
+      APP_KEY: ${APP_KEY:?Isi APP_KEY di .env.docker}
+      APP_URL: ${APP_URL:-http://localhost:8080}
+      LOG_CHANNEL: stderr
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_DATABASE: ${DB_DATABASE:-parai}
+      DB_USERNAME: ${DB_USERNAME:-parai}
+      DB_PASSWORD: ${DB_PASSWORD:?Isi DB_PASSWORD di .env.docker}
+      CACHE_DRIVER: file
+      SESSION_DRIVER: file
+      SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-false}
+      AUTH_STAFF_EMAIL_VERIFICATION:
+      AUTH_BLOCK_DEMO_PASSWORDS: "true"
+      ADMIN_SUPPORT_WHATSAPP: ${ADMIN_SUPPORT_WHATSAPP:-}
+      MAIL_MAILER: smtp
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_USERNAME: ${MAIL_USERNAME:-null}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-null}
+      MAIL_SCHEME: ${MAIL_SCHEME:-smtp}
+      MAIL_REQUIRE_TLS: ${MAIL_REQUIRE_TLS:-false}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-parai@example.test}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-PARAI Kemenkum Babel}
+    volumes:
+      - app_storage:/var/www/html/storage
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1/login') === false ? 1 : 0);"]
+      interval: 10s
+      timeout: 4s
+      retries: 6
+    restart: unless-stopped
+
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-parai}
+      MYSQL_USER: ${DB_USERNAME:-parai}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Isi DB_PASSWORD di .env.docker}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Isi MYSQL_ROOT_PASSWORD di .env.docker}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysql --protocol=TCP -h 127.0.0.1 -u \"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" \"$$MYSQL_DATABASE\" -e 'SELECT 1' >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+      start_period: 30s
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    profiles: [local]
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+    restart: unless-stopped
+
+volumes:
+  app_storage:
+  mysql_data:
