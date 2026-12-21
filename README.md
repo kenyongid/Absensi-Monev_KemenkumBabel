@@ -52,4 +52,6 @@ Jika pindah dari instalasi yang sudah digunakan, ikuti [langkah pemulihan data s
 
 [Panduan developer PARAI](README-DEVELOPER.md) memuat peta kode, aturan penempatan file, konfigurasi lokal, dan langkah verifikasi sebelum menggabungkan perubahan.
 
+Makna unsur logo dan lokasi asetnya dicatat di [filosofi logo PARAI](design/parai/FILOSOFI.md).
+
 © 2026 Fadhil Raihan · PARAI Kemenkum Babel

@@ -61,7 +61,7 @@ class AttendanceScheduleTest extends TestCase
         });
         Schema::create('employees', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('user_id');
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->foreignId('role_id');
             $table->unsignedBigInteger('outsourcing_company_id')->nullable();
             $table->string('photo')->nullable();
@@ -455,6 +455,137 @@ class AttendanceScheduleTest extends TestCase
         $this->assertModelExists($employee);
         $this->assertModelExists($other);
         $photos->assertMissing($photo);
+    }
+
+    public function test_admin_can_permanently_delete_only_the_confirmed_employee_and_their_data(): void
+    {
+        $this->prepareApprovalSchema();
+        (require database_path('migrations/2026_12_02_000003_add_username_to_users_table.php'))->up();
+        (require database_path('migrations/2019_12_14_000001_create_personal_access_tokens_table.php'))->up();
+        $employee = $this->account('user', 'Driver');
+        $employee->forceFill(['disabled_at' => now()])->save();
+        $realEmployee = $this->account('user', 'Duta Layanan');
+        $admin = $this->account('admin', 'Supervisor');
+        $supervisor = $this->account('supervisor', 'Supervisor');
+        $delete = route('admin.destroy-permanently', $employee->employee);
+        $storage = Storage::disk('employee-files');
+        $profilePhoto = 'users-image/akun-uji.png';
+        $attendancePhoto = 'attendance_checkin/akun-uji.png';
+        $leaveAttachment = 'leave_attachments/akun-uji.pdf';
+        $monevPhoto = 'monev_activity_photos/akun-uji.png';
+        $sharedPhoto = 'monev_activity_photos/foto-lama.png';
+        $otherPhoto = 'users-image/pegawai-asli.png';
+        foreach ([$profilePhoto, $attendancePhoto, $leaveAttachment, $monevPhoto, $sharedPhoto, $otherPhoto] as $path) {
+            $storage->put($path, 'Berkas pengujian');
+        }
+
+        $employee->employee->update(['photo' => $profilePhoto]);
+        $realEmployee->employee->update(['photo' => $otherPhoto]);
+        $attendance = Attendance::create([
+            'user_id' => $employee->id, 'date' => '2026-12-14', 'check_in_photo' => $attendancePhoto,
+        ]);
+        $realAttendance = Attendance::create([
+            'user_id' => $realEmployee->id, 'date' => '2026-12-14', 'activity_photos' => [$sharedPhoto],
+        ]);
+        $monev = MonevActivity::create([
+            'user_id' => $employee->id, 'date' => '2026-12-14', 'time' => '09:00:00',
+            'activity_description' => 'Monev pengujian', 'photos' => [$monevPhoto, $sharedPhoto],
+        ]);
+        $leave = $this->createLeave($employee, '2026-12-15');
+        $leave->update(['attachment' => $leaveAttachment]);
+        $recap = RecapRequest::create(['user_id' => $employee->id, 'year' => 2026, 'month' => 12]);
+        $token = $employee->createToken('pengujian')->accessToken;
+        DB::table('password_reset_tokens')->insert(['email' => $employee->email, 'token' => 'token-pengujian']);
+
+        $confirmation = ['username_confirmation' => $employee->username];
+        $this->actingAs($supervisor)->delete($delete, $confirmation)->assertForbidden();
+        $this->actingAs($admin)->withSession(['email_otp_verified' => $admin->emailOtpSessionKey()]);
+        $this->get(route('admin.index'))->assertOk()
+            ->assertSee(route('admin.destroy-permanently', $employee->employee, false))
+            ->assertSee(route('admin.destroy-permanently', $supervisor->employee, false))
+            ->assertDontSee(route('admin.destroy-permanently', $admin->employee, false));
+
+        $this->delete(route('admin.destroy-permanently', $admin->employee), [
+            'username_confirmation' => $admin->username,
+        ])->assertForbidden();
+        $this->deleteJson($delete, [
+            'username_confirmation' => $realEmployee->username,
+        ])->assertUnprocessable()->assertJsonValidationErrors('username_confirmation');
+        $this->assertModelExists($employee);
+        $storage->assertExists($profilePhoto);
+
+        $this->delete($delete, $confirmation)->assertRedirect(route('admin.index'));
+
+        foreach ([$employee, $employee->employee, $attendance, $monev, $leave, $recap, $token] as $deleted) {
+            $this->assertModelMissing($deleted);
+        }
+        $this->assertDatabaseMissing('password_reset_tokens', ['email' => $employee->email]);
+        $this->assertModelExists($realEmployee);
+        $this->assertModelExists($realAttendance);
+        $storage->assertMissing([$profilePhoto, $attendancePhoto, $leaveAttachment, $monevPhoto]);
+        $storage->assertExists([$sharedPhoto, $otherPhoto]);
+        $this->delete($delete, $confirmation)->assertNotFound();
+    }
+
+    public function test_admin_can_delete_monitor_accounts_and_another_admin_without_breaking_existing_documents(): void
+    {
+        $this->prepareApprovalSchema();
+        (require database_path('migrations/2026_12_02_000003_add_username_to_users_table.php'))->up();
+        (require database_path('migrations/2019_12_14_000001_create_personal_access_tokens_table.php'))->up();
+        $admin = $this->account('admin', 'Supervisor');
+        $otherAdmin = $this->account('admin');
+        $supervisor = $this->account('supervisor', 'Supervisor');
+        $monitor = $this->account('outsourcing', 'Supervisor');
+        $employee = $this->account('user', 'Driver');
+        $storage = Storage::disk('employee-files');
+        $signature = 'supervisor-signatures/Pengujian.png';
+        $unusedSignature = 'supervisor-signatures/BelumDipakai.png';
+        $storage->put($signature, UploadedFile::fake()->image('ttd.png')->getContent());
+        $storage->put($unusedSignature, UploadedFile::fake()->image('ttd-baru.png')->getContent());
+        $supervisor->forceFill(['supervisor_signature_path' => $signature])->save();
+        $otherAdmin->forceFill(['supervisor_signature_path' => $unusedSignature])->save();
+
+        $legacyLeave = $this->createLeave($employee, '2026-12-16');
+        $legacyLeave->update(['status' => 'approved', 'approver_id' => $otherAdmin->id]);
+        $approval = [
+            'status' => 'approved', 'signer_id' => $supervisor->id, 'signer_name' => $supervisor->name,
+            'signer_signature_path' => $signature, 'signed_at' => now(),
+        ];
+        $signedLeave = $this->createLeave($employee, '2026-12-17');
+        $signedLeave->update($approval);
+        $recap = RecapRequest::create([
+            ...$approval, 'user_id' => $employee->id, 'year' => 2026, 'month' => 12, 'reviewer_id' => $otherAdmin->id,
+        ]);
+        $leaveQr = URL::signedRoute('administration.signature', $signedLeave, absolute: false);
+        $recapQr = URL::signedRoute('attendance.recap-requests.signature', [
+            'id' => $recap->id, 'version' => $recap->signatureVersion(),
+        ], absolute: false);
+
+        $this->actingAs($admin)->withSession(['email_otp_verified' => $admin->emailOtpSessionKey()]);
+        $otherAdminUrl = route('admin.accounts.destroy-permanently', $otherAdmin, false);
+        $this->get(route('admin.index', ['search' => $otherAdmin->username]))->assertOk()
+            ->assertSee('Akun tanpa profil pegawai')->assertSee($otherAdminUrl);
+        $this->delete(route('admin.accounts.destroy-permanently', $admin), [
+            'username_confirmation' => $admin->username,
+        ])->assertForbidden();
+        foreach ([$supervisor, $monitor] as $account) {
+            $this->delete(route('admin.destroy-permanently', $account->employee), [
+                'username_confirmation' => $account->username,
+            ])->assertRedirect(route('admin.index'));
+            $this->assertModelMissing($account);
+        }
+        $this->delete($otherAdminUrl, ['username_confirmation' => $otherAdmin->username])->assertRedirect(route('admin.index'));
+        $this->assertModelMissing($otherAdmin);
+        $this->assertModelExists($admin);
+        $storage->assertExists($signature);
+        $storage->assertMissing($unusedSignature);
+
+        $this->actingAs($employee)->get(route('administration.print', $legacyLeave))->assertOk()
+            ->assertSee($otherAdmin->name)->assertSee('Menyetujui, Atasan');
+        $this->assertModelExists($employee);
+        auth()->logout();
+        $this->get($leaveQr)->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->get($recapQr)->assertOk()->assertHeader('Content-Type', 'image/png');
     }
 
     public function test_signed_qr_shows_supervisors_name_without_the_image(): void

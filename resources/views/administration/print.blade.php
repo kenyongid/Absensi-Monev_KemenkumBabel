@@ -57,7 +57,7 @@
         <div class="leave-letter-signoff">
             <div class="leave-letter-approver">
                 <p>{{ \Carbon\Carbon::parse($administration->signed_at ?? $administration->updated_at)->locale('id')->translatedFormat('d F Y') }}</p>
-                <p>Menyetujui, {{ $administration->signer_name ? 'Supervisor' : 'Atasan' }}</p>
+                <p>Menyetujui, {{ $administration->signer_id ? 'Supervisor' : 'Atasan' }}</p>
                 <x-layouts.signature-qr :url="$signatureUrl" :svg="$signatureQr" />
                 <p class="font-bold">{{ $administration->signer_name ?? $administration->approver?->name ?? 'Kasubag Kepegawaian & Tata Usaha' }}</p>
             </div>

@@ -7,6 +7,7 @@
 /node_modules
 /public/hot
 /public/storage
+/public/vendor/mckenziearts/laravel-notify/images/notifications.png
 /storage/*.key
 /vendor
 .env

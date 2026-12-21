@@ -24,11 +24,7 @@ Keempat unsur budaya saling mendukung. Dulang memikul tugas bersama, tudung mena
 - **Merah tanah** `#A1493D` memberi bobot visual pada dulang dan menyampaikan semangat kerja.
 - **Gading hangat** `#FAF0E2` menjadi bidang terang untuk ikon kecil dan tampilan di atas latar biru.
 
-## Isi paket
+## Aset aplikasi
 
-- `logo/parai-horizontal.svg` menggabungkan emblem terpadu dan nama PARAI.
-- `logo/parai-pengayoman.svg` memuat emblem terpadu yang digunakan di aplikasi dan tab browser, dengan `logo/favicon.ico` sebagai ikon cadangan.
-- `elemen/` berisi tudung, pakis, dulang, wajik, dan Pengayoman sebagai SVG terpisah. Kelimanya memakai bidang gambar yang sama supaya bisa ditumpuk kembali tanpa mengatur posisi.
-- `parai-pengayoman.png` menampilkan emblem final dan `preview-filosofi.png` menjelaskan tiap unsur.
-
-Berkas `public/kemenkum.png` di proyek menyimpan gambar sumber Pengayoman untuk penyuntingan emblem mendatang.
+- Emblem PARAI dipakai di antarmuka dan ikon tab browser. [parai-pengayoman.svg](../../public/parai-pengayoman.svg)
+- Logo Pengayoman dipakai di kop surat dan laporan cetak. [kemenkum.png](../../public/kemenkum.png)

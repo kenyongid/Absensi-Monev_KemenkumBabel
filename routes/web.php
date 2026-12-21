@@ -77,6 +77,10 @@ Route::middleware(['auth', 'auth.session', RequireEmailOtp::class, LimitOutsourc
 
     // AWAL Pengelolaan akun dan profil
     Route::resource('admin', AdminController::class)->except('show');
+    Route::delete('/admin/{employee}/permanen', [AdminController::class, 'destroyPermanently'])
+        ->whereNumber('employee')->name('admin.destroy-permanently');
+    Route::delete('/admin/akun/{account}/permanen', [AdminController::class, 'destroyAccountPermanently'])
+        ->whereNumber('account')->name('admin.accounts.destroy-permanently');
 
     Route::controller(UserController::class)->prefix('users/profile')->group(function () {
         Route::get('/', 'show')->name('users.profile');

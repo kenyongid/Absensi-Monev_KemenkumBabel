@@ -6,8 +6,10 @@ use App\Models\User;
 use App\Models\Employee;
 use App\Models\Role;
 use App\Models\OutsourcingCompany;
+use App\Support\EmployeeAccountDeletion;
 use App\Support\OutsourcingHistory;
 use App\Support\SupervisorApproval;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -42,17 +44,16 @@ class AdminController extends Controller
         // Ambil query untuk search dan filter
         $search = $request->input('search');
         $roleFilter = $request->input('role');
+        $searchAccount = fn ($query) => $query->where('name', 'LIKE', '%' . $search . '%')
+            ->orWhere('email', 'LIKE', '%' . $search . '%')
+            ->orWhere('username', 'LIKE', '%' . $search . '%');
 
         // Query employees melalui relasi
         $query = Employee::with(['user', 'role', 'outsourcingCompany']);
 
         // Filter berdasarkan search
         if (!empty($search)) {
-            $query->whereHas('user', function ($q) use ($search) {
-                $q->where('name', 'LIKE', '%' . $search . '%') // Filter nama user
-                  ->orWhere('email', 'LIKE', '%' . $search . '%')
-                  ->orWhere('username', 'LIKE', '%' . $search . '%');
-            });
+            $query->whereHas('user', $searchAccount);
         }
 
         // Filter berdasarkan role (opsional)
@@ -60,8 +61,11 @@ class AdminController extends Controller
             $query->where('role_id', $roleFilter);
         }
 
-        // Tampilkan seluruh pegawai dalam 1 halaman utama (hingga 100 pegawai) agar tombol Hapus tidak terpotong pagination
         $employees = $query->paginate(15);
+        $accountsWithoutProfile = empty($roleFilter) ? User::whereDoesntHave('employee')
+            ->when($search, fn ($query) => $query->where($searchAccount))
+            ->orderBy('name')->paginate(15, ['id', 'name', 'username', 'email', 'role', 'disabled_at'], 'accounts_page')
+            ->withQueryString() : null;
 
         // Ambil semua role
         $roles = Role::whereIn('name', Role::DIVISIONS)->orderBy('name')->get();
@@ -70,6 +74,7 @@ class AdminController extends Controller
           "active" => "admin",
           "roles" => $roles,
           "employees" => $employees,
+          "accountsWithoutProfile" => $accountsWithoutProfile,
           "search" => $search,
           "roleFilter" => $roleFilter,
         ]);
@@ -353,8 +358,46 @@ class AdminController extends Controller
             throw $e;
         } catch (\Exception $e) {
             report($e);
-            return response()->json(['success' => false, 'message' => 'Akun pegawai gagal dihapus.'], 500);
+            return response()->json(['success' => false, 'message' => 'Akun pegawai gagal dinonaktifkan.'], 500);
         }
     }
     // AKHIR Nonaktifkan akun
+
+    // AWAL Hapus permanen akun dengan atau tanpa profil pegawai
+    public function destroyPermanently(Request $request, Employee $employee, EmployeeAccountDeletion $deletion)
+    {
+        abort_unless($employee->user_id, 404);
+
+        return $this->deleteAccount($request, (int) $employee->user_id, $deletion);
+    }
+
+    public function destroyAccountPermanently(Request $request, User $account, EmployeeAccountDeletion $deletion)
+    {
+        return $this->deleteAccount($request, $account->id, $deletion);
+    }
+
+    private function deleteAccount(Request $request, int $accountId, EmployeeAccountDeletion $deletion)
+    {
+        $validated = $request->validate([
+            'username_confirmation' => ['required', 'string', 'max:40'],
+        ], ['username_confirmation.required' => 'Ketik username akun untuk mengonfirmasi penghapusan.']);
+
+        try {
+            $filesRemoved = $deletion->delete($accountId, $validated['username_confirmation'], $request->user()->id);
+        } catch (QueryException $exception) {
+            report($exception);
+            notify()->error('Akun gagal dihapus. Periksa apakah masih ada arsip terkait atau coba lagi.');
+
+            return back();
+        }
+
+        if ($filesRemoved) {
+            notify()->success('Akun dan data miliknya berhasil dihapus permanen.');
+        } else {
+            notify()->warning('Akun sudah dihapus. Sebagian berkas privat masih perlu dibersihkan dari penyimpanan.');
+        }
+
+        return redirect()->route('admin.index');
+    }
+    // AKHIR Hapus permanen akun dengan atau tanpa profil pegawai
 }

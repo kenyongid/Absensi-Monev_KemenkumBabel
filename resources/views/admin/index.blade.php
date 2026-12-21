@@ -3,6 +3,10 @@
         <a href="{{ route('admin.create') }}" class="app-action">Tambah pegawai</a>
     </x-layouts.page-heading>
 
+    @error('username_confirmation')
+        <p class="mb-4 rounded-lg bg-rose-50 p-3 text-sm font-semibold text-rose-700" role="alert">{{ $message }}</p>
+    @enderror
+
     <section aria-label="Daftar pegawai" class="w-full rounded-xl bg-white border">
         <!-- Search and Add Button -->
         <div class="admin-toolbar flex items-center justify-between mb-2 pt-3 px-6">
@@ -111,14 +115,20 @@
                                 {{ $employee->user->email ?? 'No email' }}
                             </td>
                             <td class="px-4 py-2.5 text-center text-sm">
-                                @if($employee->user && !$employee->user->disabled_at && $employee->user->role !== 'admin')
-                                    <button type="button" data-employee-id="{{ $employee->id }}" data-employee-name="{{ $employee->user?->name }}" onclick="confirmDeleteDirect(this.dataset.employeeId, this.dataset.employeeName)"
-                                        class="app-action app-action-danger admin-account-action"
-                                        title="Nonaktifkan akun pegawai ini">
-                                        <svg class="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                                        Nonaktifkan
-                                    </button>
-                                @endif
+                                <div class="flex flex-col items-center gap-2">
+                                    @if($employee->user && !$employee->user->disabled_at && $employee->user->role !== 'admin')
+                                        <button type="button" data-employee-id="{{ $employee->id }}" data-employee-name="{{ $employee->user->name }}" onclick="confirmDeactivateAccount(this.dataset.employeeId, this.dataset.employeeName)"
+                                            class="app-action app-action-secondary admin-account-action">
+                                            Nonaktifkan
+                                        </button>
+                                    @endif
+                                    @if($employee->user && $employee->user->id !== auth()->id())
+                                        @include('admin.permanent-delete', [
+                                            'account' => $employee->user,
+                                            'deleteUrl' => route('admin.destroy-permanently', $employee, false),
+                                        ])
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                     @endforeach
@@ -132,10 +142,40 @@
             @endif
         </div>
     </section>
+
+    @if($accountsWithoutProfile?->isNotEmpty())
+        {{-- AWAL Akun lama tanpa profil pegawai --}}
+        <section aria-labelledby="accounts-without-profile" class="mt-5 rounded-xl border bg-white p-4">
+            <h2 id="accounts-without-profile" class="font-semibold">Akun tanpa profil pegawai</h2>
+            <ul class="divide-y divide-gray-200">
+                @foreach($accountsWithoutProfile as $account)
+                    <li class="flex flex-wrap items-center justify-between gap-2 py-3">
+                        <div class="min-w-0 break-words text-sm">
+                            <p class="font-semibold">{{ $account->name }}</p>
+                            <p class="text-slate-600">
+                                {{ $account->username }} · {{ match ($account->role) {
+                                    'admin' => 'Admin', 'supervisor' => 'Supervisor', 'outsourcing' => 'Outsourcing', default => 'Pegawai',
+                                } }}
+                                @if($account->disabled_at) · Nonaktif @endif
+                            </p>
+                        </div>
+                        @if($account->id !== auth()->id())
+                            @include('admin.permanent-delete', [
+                                'account' => $account,
+                                'deleteUrl' => route('admin.accounts.destroy-permanently', $account, false),
+                            ])
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
+            {{ $accountsWithoutProfile->links() }}
+        </section>
+        {{-- AKHIR Akun lama tanpa profil pegawai --}}
+    @endif
 </x-layouts.layout>
 <script>
-    // SweetAlert Konfirmasi Hapus Langsung dari Tabel Admin
-    function confirmDeleteDirect(employeeId, employeeName) {
+    // AWAL Konfirmasi nonaktifkan akun
+    function confirmDeactivateAccount(employeeId, employeeName) {
         if (typeof Swal !== 'undefined') {
             Swal.fire({
                 title: 'Nonaktifkan akun pegawai?',
@@ -209,4 +249,47 @@
             }
         }
     }
+    // AKHIR Konfirmasi nonaktifkan akun
+
+    // AWAL Konfirmasi penghapusan permanen dengan username akun yang dipilih
+    async function confirmPermanentAccountDelete(form) {
+        const { username, employeeName } = form.dataset;
+        const impact = `Akun ${employeeName} dan data miliknya akan terhapus permanen, termasuk profil, absensi, Monev, izin/cuti, dan rekap jika ada.`;
+        const instruction = `Ketik username ${username} untuk melanjutkan.`;
+        let confirmation;
+
+        if (typeof Swal !== 'undefined') {
+            const result = await Swal.fire({
+                title: 'Hapus akun ini?',
+                text: impact,
+                icon: 'warning',
+                input: 'text',
+                inputLabel: instruction,
+                inputAttributes: { autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' },
+                inputValidator: value => value.trim() === username ? undefined : 'Username yang diketik harus sama.',
+                showCancelButton: true,
+                confirmButtonText: 'Hapus permanen',
+                cancelButtonText: 'Batal',
+                buttonsStyling: false,
+                customClass: {
+                    actions: 'admin-account-alert-actions',
+                    confirmButton: 'app-action app-action-danger min-h-11',
+                    cancelButton: 'app-action app-action-secondary min-h-11',
+                },
+            });
+            if (!result.isConfirmed) return;
+            confirmation = result.value;
+        } else {
+            confirmation = window.prompt(`${impact}\n\n${instruction}`);
+            if (confirmation === null) return;
+            if (confirmation.trim() !== username) {
+                window.alert('Username yang diketik harus sama.');
+                return;
+            }
+        }
+
+        form.elements.username_confirmation.value = confirmation.trim();
+        form.requestSubmit();
+    }
+    // AKHIR Konfirmasi penghapusan permanen dengan username akun yang dipilih
 </script>
