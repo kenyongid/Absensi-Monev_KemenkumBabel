@@ -45,9 +45,19 @@
                                     Jam Pengisian: <strong class="text-indigo-700">{{ Carbon\Carbon::parse($act->time)->format('H:i') }} WIB</strong>
                                 </span>
                             </div>
-                            <span class="px-2.5 py-1 rounded-xl text-xs font-black bg-indigo-600 text-white shadow-sm">
-                                #{{ $idx + 1 }}
-                            </span>
+                            <div class="flex flex-col items-end gap-2">
+                                <span class="px-2.5 py-1 rounded-xl text-xs font-black bg-indigo-600 text-white shadow-sm">
+                                    #{{ $idx + 1 }}
+                                </span>
+                                @if(auth()->user()->role === 'admin')
+                                    <form method="POST" action="{{ route('attendance.monev.destroy', $act->id) }}"
+                                        onsubmit="return confirm('Hapus kegiatan Monev ini beserta fotonya?')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="app-action app-action-danger" aria-label="Hapus kegiatan Monev {{ $idx + 1 }}">Hapus</button>
+                                    </form>
+                                @endif
+                            </div>
                         </div>
 
                         <div class="space-y-2 text-xs">

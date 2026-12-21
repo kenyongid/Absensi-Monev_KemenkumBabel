@@ -422,6 +422,41 @@ class AttendanceScheduleTest extends TestCase
         $this->get($qrUrl)->assertNotFound();
     }
 
+    public function test_admin_can_remove_one_monev_activity_from_an_earlier_dashboard_date(): void
+    {
+        $this->prepareApprovalSchema();
+        $employee = $this->account('user', 'Driver');
+        $other = $this->account('user');
+        $admin = $this->account('admin');
+        $supervisor = $this->account('supervisor');
+        $date = '2026-12-11';
+        $dashboard = route('dashboard', ['date' => $date]);
+        $photos = Storage::disk('employee-files');
+        $photo = $photos->putFile('monev_activity_photos', UploadedFile::fake()->image('uji-coba.png'));
+        // Simpan tanggal dengan format kolom DATE MySQL agar sama dengan data di produksi.
+        $testId = DB::table('monev_activities')->insertGetId([
+            'user_id' => $employee->id, 'date' => $date, 'time' => '08:00:00',
+            'activity_description' => 'Kegiatan uji coba', 'photos' => json_encode([$photo], JSON_THROW_ON_ERROR),
+        ]);
+        $realId = DB::table('monev_activities')->insertGetId([
+            'user_id' => $other->id, 'date' => $date, 'time' => '09:00:00', 'activity_description' => 'Kegiatan asli',
+        ]);
+        $delete = route('attendance.monev.destroy', $testId);
+
+        $this->actingAs($supervisor)->get($dashboard)->assertOk()->assertSee('Kegiatan uji coba')->assertDontSee($delete);
+        $this->delete($delete)->assertForbidden();
+
+        $this->actingAs($admin)->withSession(['email_otp_verified' => $admin->emailOtpSessionKey()]);
+        $this->get($dashboard)->assertOk()->assertSee($delete);
+        $this->from($dashboard)->delete($delete)->assertRedirect($dashboard);
+
+        $this->assertDatabaseMissing('monev_activities', ['id' => $testId]);
+        $this->assertDatabaseHas('monev_activities', ['id' => $realId]);
+        $this->assertModelExists($employee);
+        $this->assertModelExists($other);
+        $photos->assertMissing($photo);
+    }
+
     public function test_signed_qr_shows_supervisors_name_without_the_image(): void
     {
         $path = URL::signedRoute('report.verify', [

@@ -1,5 +1,5 @@
 <header class="document-letterhead">
-    <img src="{{ asset('kemenkum.png') }}" alt="Logo Pengayoman Kementerian Hukum" width="76" height="90">
+    <img src="{{ asset('kemenkum.png') }}" alt="Logo Pengayoman Kementerian Hukum" width="76" height="76">
     <div class="document-letterhead-text">
         <p class="document-ministry">Kementerian Hukum Republik Indonesia</p>
         <p class="document-office">Kantor Wilayah Bangka Belitung</p>
